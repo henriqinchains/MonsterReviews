@@ -99,56 +99,6 @@ body {
   background: var(--monster-green);
 }
 
-/* Latinhas caindo (mesmo efeito do login, mais discreto) */
-.rain {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: -10;
-  overflow: hidden;
-  opacity: 0.4;
-}
-
-.rain .drop {
-  position: absolute;
-  top: -140px;
-  display: block;
-  background-image: url("./src/img/pngegg.png");
-  background-size: contain;
-  background-repeat: no-repeat;
-  background-position: center;
-  will-change: transform, opacity;
-  animation-name: fall-rotate;
-  animation-timing-function: linear;
-  animation-iteration-count: infinite;
-}
-
-@keyframes fall-rotate {
-  0% {
-    transform: translateY(-140px) rotate(var(--rot-start, 0deg));
-    opacity: 0;
-  }
-
-  10% {
-    opacity: 1;
-  }
-
-  70% {
-    opacity: 1;
-  }
-
-  100% {
-    transform: translateY(110vh) rotate(calc(var(--rot-start, 0deg) + var(--rot-delta, 0deg)));
-    opacity: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .rain {
-    display: none;
-  }
-}
-
 /* 2. NAVBAR ------------------------------------------------------------------ */
 nav {
   background: #000;
@@ -1587,7 +1537,11 @@ textarea {
     top: 70px;
     left: 0;
     width: 100%;
-    background: rgba(0, 0, 0, 0.97);
+    background: #000;
+    height: auto;
+    max-height: calc(100vh - 70px);
+    max-height: calc(100dvh - 70px);
+    overflow-y: auto;
     flex-direction: column;
     padding: 0;
     gap: 0;
@@ -1603,6 +1557,8 @@ textarea {
 
   .nav-links a {
     width: 100%;
+    height: auto;
+    flex: 0 0 auto;
     padding: 18px 20px;
     justify-content: center;
     border-bottom: 1px solid var(--border-soft) !important;
@@ -1619,7 +1575,7 @@ textarea {
     right: 30px !important;
     left: auto !important;
     top: auto !important;
-    z-index: 9999 !important;
+    z-index: 900 !important;
   }
 
   .timeline-actions .btn-registrar {
@@ -1664,12 +1620,10 @@ textarea {
 
 @keyframes descerGaveta {
   from {
-    opacity: 0;
     transform: translateY(-10px);
   }
 
   to {
-    opacity: 1;
     transform: translateY(0);
   }
 }
@@ -1897,9 +1851,6 @@ a.rank-nome:hover {
   margin-right: -8px;
 }
 
-.rain {
-  opacity: 0.18;
-}
 
 .post-card {
   border-color: rgba(0, 255, 55, 0.466);
