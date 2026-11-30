@@ -19,6 +19,8 @@
 </head>
 
 <body>
+  <div class="rain"></div>
+
   <div id="loading-overlay" class="loading-overlay">
     <div class="spinner-container">
       <img src="./src/img/monster.png" alt="Logo do Monster Reviews" class="logo-loading">
@@ -36,7 +38,7 @@
         <line x1="3" y1="18" x2="21" y2="18"></line>
       </svg>
     </button>
-    <a href="/"><span class="nav-logo">MONSTER REVIEWS</span></a>
+    <a href="/"><img src="./src/img/monster.png" alt="" class="nav-logo-img"><span class="nav-logo">MONSTER REVIEWS</span></a>
 
     <div class="nav-links">
       <a class="active">Feed</a>
@@ -135,7 +137,7 @@
       <div class="feed-container" id="feed-container"></div>
       <div id="sentinela-scroll" style="height: 20px; width: 100%; margin-top: 10px;"></div>
       
-      <p id="msg-fim-feed" style="display: none; text-align: center; color: #8b9bb4; font-size: 0.9rem; padding: 20px; font-family: 'Nova Square';">
+      <p id="msg-fim-feed" style="display: none; text-align: center; color: var(--text-muted); font-size: 0.9rem; padding: 20px; font-family: 'Nova Square', sans-serif;">
         Você já viu todas as latinhas cadastradas! 🥫
       </p>
     </section>
@@ -219,7 +221,7 @@
       <span class="badge">Ao vivo</span>
     </div>
     <div class="panel-body" id="ranking-container-mobile">
-      <p class="txt-calculando" style="color: #8b9bb4; text-align: center;">Calculando latinhas...</p>
+      <p class="txt-calculando" style="color: var(--text-muted); text-align: center;">Calculando latinhas...</p>
     </div>
       
     </div>
@@ -245,6 +247,7 @@
     </div>
   </div>
 
+  <script src="./pages/login/chuva.js" defer></script>
   <script src="index.js" defer></script>
   <script>
     document.addEventListener("DOMContentLoaded", () => {

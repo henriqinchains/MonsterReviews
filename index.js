@@ -292,14 +292,14 @@ document.addEventListener("DOMContentLoaded", async () => {
       
       const modalCardElement = document.querySelector(".modal-card");
       if (modalCardElement) {
-          modalCardElement.style.setProperty('--cor-dinamica', '#00ff66');
+          modalCardElement.style.setProperty('--cor-dinamica', '#95d600');
           modalCardElement.style.setProperty('--cor-glow', 'rgba(0, 255, 102, 0.15)');
       }
 
       const btnSubmit = document.getElementById("btnSubmit");
       if (btnSubmit) {
-          btnSubmit.style.backgroundColor = "#00ff66";
-          btnSubmit.style.borderColor = "#00ff66";
+          btnSubmit.style.backgroundColor = "#95d600";
+          btnSubmit.style.borderColor = "#95d600";
           btnSubmit.style.color = "#0a0e27"; 
       }
       
@@ -327,8 +327,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
    if (formAvaliacao) {
     const coresMonsters = {
-      "Original": "#00ff66",
-      "Zero Sugar": "#00ff66",
+      "Original": "#95d600",
+      "Zero Sugar": "#95d600",
       "Absolutely Zero": "#000080",
       "Ultra White": "#e0e0e0",
       "Ultra Violet": "#8a2be2",
@@ -344,7 +344,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       "Dragon Ice Tea Limão": "#cddc39",
       "Dragon Ice Tea Pêssego": "#ffa07a",
       "Ultra Golden Pineapple": "#d4af37",
-      "Outro": "#00ff66" 
+      "Outro": "#95d600" 
     };
 
     formAvaliacao.addEventListener("submit", async (e) => {
@@ -579,7 +579,7 @@ function renderizarPosts(dadosRecebidos) {
   }
 
   if (arrayAvaliacoes.length === 0 && feedContainer.innerHTML.trim() === "") {
-    feedContainer.innerHTML = "<p style='text-align: center; color: #8b9bb4; padding: 20px;'>Nenhuma avaliação postada ainda. Seja o primeiro!</p>";
+    feedContainer.innerHTML = "<p style='text-align: center; color: var(--text-muted); padding: 20px;'>Nenhuma avaliação postada ainda. Seja o primeiro!</p>";
     return;
   }
   
@@ -638,7 +638,7 @@ function renderizarPosts(dadosRecebidos) {
     postArticle.innerHTML = `
       <div class="post-head">
         <div class="post-avatar" id="${avatarElementId}" data-usuario="${post.sujeito}" style="
-          background: linear-gradient(135deg,#e74c3c,#c0392b);
+          background: linear-gradient(135deg,#00a844,#005c26);
           background-size: cover;
           background-position: center;
           display: flex;
@@ -718,7 +718,7 @@ async function buscarComentariosDoPost(postId, containerId) {
     const comentarios = await resposta.json();
 
     if (comentarios.length === 0) {
-      container.innerHTML = `<p style="color: #555; font-size: 13px; font-style: italic; margin: 0;">Nenhum comentário ainda. Seja o primeiro a mandar a real!</p>`;
+      container.innerHTML = `<p style="color: var(--text-muted); font-size: 13px; font-style: italic; margin: 0;">Nenhum comentário ainda. Seja o primeiro a mandar a real!</p>`;
       return;
     }
 
@@ -836,7 +836,7 @@ async function resolverAvatarDoCardFeed(usuario, elementId) {
       el.style.backgroundImage = `url(${cacheSessao})`;
       el.textContent = "";
     } else {
-      el.style.background = "linear-gradient(135deg,#e74c3c,#c0392b)";
+      el.style.background = "linear-gradient(135deg,#00a844,#005c26)";
       el.style.backgroundImage = "none";
     }
     return;
@@ -854,7 +854,7 @@ async function resolverAvatarDoCardFeed(usuario, elementId) {
       el.style.backgroundImage = `url(${cacheMemoriaAvatares[usuario]})`;
       el.textContent = "";
     } else {
-      el.style.background = "linear-gradient(135deg,#e74c3c,#c0392b)";
+      el.style.background = "linear-gradient(135deg,#00a844,#005c26)";
       el.style.backgroundImage = "none";
     }
     return;
@@ -880,7 +880,7 @@ async function resolverAvatarDoCardFeed(usuario, elementId) {
           avatarEl.style.backgroundImage = `url(${fotoUrl})`;
           avatarEl.textContent = "";
         } else {
-          avatarEl.style.background = "linear-gradient(135deg,#e74c3c,#c0392b)";
+          avatarEl.style.background = "linear-gradient(135deg,#00a844,#005c26)";
           avatarEl.style.backgroundImage = "none";
         }
       });
@@ -897,7 +897,7 @@ async function resolverAvatarDoCardFeed(usuario, elementId) {
     }
   } catch (erro) {
     cacheMemoriaAvatares[usuario] = "none_found";
-    el.style.background = "linear-gradient(135deg,#e74c3c,#c0392b)";
+    el.style.background = "linear-gradient(135deg,#00a844,#005c26)";
     el.style.backgroundImage = "none";
   }
 }
@@ -1224,7 +1224,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (query.length < 3) { divResultados.innerHTML = ""; return; }
 
       timeoutBusca = setTimeout(async () => {
-        divResultados.innerHTML = "<span style='color: #8b9bb4; font-size: 0.85rem;'>Buscando na Apple Music... 🎧</span>";
+        divResultados.innerHTML = "<span style='color: var(--text-muted); font-size: 0.85rem;'>Buscando na Apple Music... 🎧</span>";
         try {
           const resposta = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=song&limit=5`);
           const dadosApi = await resposta.json();
