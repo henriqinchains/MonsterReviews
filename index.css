@@ -1894,6 +1894,7 @@ a.rank-nome:hover {
   height: 38px;
   width: auto;
   display: block;
+  margin-right: -8px;
 }
 
 .rain {
@@ -1901,12 +1902,11 @@ a.rank-nome:hover {
 }
 
 .post-card {
-  border-top: 4px solid var(--monster-green);
-  border-left: 1px solid var(--border-soft);
+  border-color: rgba(0, 255, 55, 0.466);
 }
 
 .post-card:hover {
-  border-color: var(--monster-green);
+  border-color: var(--monster-hover);
 }
 
 .panel {
@@ -1978,7 +1978,7 @@ a.rank-nome:hover {
     radial-gradient(ellipse at 8% 0%, rgba(42, 180, 0, 0.12), transparent 48%),
     linear-gradient(155deg, #111611 0%, #080a08 58%, #050505 100%);
   border: 1px solid rgba(96, 214, 0, 0.28);
-  border-top: 3px solid var(--monster-green);
+  border-top: 2px solid var(--monster-green);
   box-shadow: 0 14px 38px rgba(0, 0, 0, 0.48), 0 0 24px rgba(42, 180, 0, 0.06);
 }
 
