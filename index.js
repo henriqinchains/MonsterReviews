@@ -1062,7 +1062,7 @@ async function carregarRanking() {
           <a class="rank-nome" href="./pages/perfil/perfil.html?id=${encodeURIComponent(usuario.autorId)}" style="font-family: 'Nova Square';">${escaparHTML(usuario._id)}</a>
         </div>
         <div class="rank-latinhas">
-          ${escaparHTML(usuario.totalLatinhas)}
+          ${escaparHTML(usuario.totalLatinhas)} 
           <img src="./src/img/monstrinho.png" class="rank-monster" alt="">
         </div>
       `;
