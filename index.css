@@ -2178,22 +2178,15 @@ a.rank-nome:hover {
   }
 }
 
-/* Ajuste do cabeçalho do ranking mobile */
+/* Cabeçalho do ranking mobile */
 #modalRankingMobile .panel-header {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 12px;
-}
-
-#modalRankingMobile .badge {
-    grid-row: 1;
-    justify-self: center;
-}
-
-#modalRankingMobile .panel-header h3 {
-    grid-row: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 32px !important;
 }
 
 #fecharModalRanking {
+    line-height: 1;
     z-index: 2;
 }
