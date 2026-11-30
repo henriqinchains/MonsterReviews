@@ -187,7 +187,7 @@ function atualizarAvatarPerfil(source) {
 
   } else {
     const iniciaisTarget = targetUser ? targetUser.substring(0, 2).toUpperCase() : "US";
-    avatarBox.style.background = "linear-gradient(135deg,#e74c3c,#c0392b)";
+    avatarBox.style.background = "linear-gradient(135deg,#00a844,#005c26)";
     avatarBox.style.backgroundImage = "none";
     avatarBox.textContent = iniciaisTarget;
     if (overlay) avatarBox.appendChild(overlay);
@@ -336,7 +336,7 @@ async function carregarRanking() {
           <span class="rank-posicao">${iconePosicao}</span>
           <a class="rank-nome" href="./perfil.html?id=${encodeURIComponent(usuario.autorId)}" style="font-family: 'Nova Square';">${escaparHTML(usuario._id)}</a>
         </div>
-        <div class="rank-latinhas">${escaparHTML(usuario.totalLatinhas)} <img class="rank-monster" src="../../src/img/Cute-Monster.png" alt=""></div>
+        <div class="rank-latinhas">${escaparHTML(usuario.totalLatinhas)} <img class="rank-monster" src="../../src/img/monstrinho.png" alt=""></div>
       `;
 
       if (containerDesktop) {
