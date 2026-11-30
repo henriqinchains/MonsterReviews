@@ -689,8 +689,6 @@ function renderizarPosts(dadosRecebidos) {
     postArticle.innerHTML = `
       <div class="post-head">
         <div class="post-avatar" id="${avatarElementId}" data-usuario="${escaparHTML(post.sujeito)}" style="
-          background: linear-gradient(135deg,#e74c3c,#c0392b);
-        <div class="post-avatar" id="${avatarElementId}" data-usuario="${post.sujeito}" style="
           background: linear-gradient(135deg,#00a844,#005c26);
           background-size: cover;
           background-position: center;
@@ -1062,7 +1060,7 @@ async function carregarRanking() {
           <a class="rank-nome" href="./pages/perfil/perfil.html?id=${encodeURIComponent(usuario.autorId)}" style="font-family: 'Nova Square';">${escaparHTML(usuario._id)}</a>
         </div>
         <div class="rank-latinhas">
-          ${escaparHTML(usuario.totalLatinhas)} 
+          ${escaparHTML(usuario.totalLatinhas)}
           <img src="./src/img/monstrinho.png" class="rank-monster" alt="">
         </div>
       `;
