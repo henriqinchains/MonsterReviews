@@ -2,6 +2,7 @@
 <html lang="pt-BR">
 
 <head>
+  <style>[hidden]{display:none!important}</style>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Monster Reviews</title>
@@ -11,6 +12,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Nova+Square&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../../index.css" />
   <link rel="stylesheet" href="perfil.css" />
+  <link rel="stylesheet" href="perfil-timeline.css?v=1.0.3" />
   <link rel="icon" href="../../src/img/monster.png" />
 </head>
 
@@ -27,12 +29,13 @@
 
     <div class="nav-links">
       <a href="../../">Feed</a>
-      <a class="active">Perfil e Estatísticas</a>
+      <a id="navMeuPerfil" href="./perfil.html">Perfil e Estatísticas</a>
       <a id="btn-ranking-mobile" class="mobile-only-link" style="cursor: pointer;">Ranking</a>
       <a href="#">Torneio (em breve)</a>
       <a id="sobreProjetoBtnHam">Sobre o Projeto</a>
     </div>
     
+    <a id="entrarVisitante" href="../login/login.html" hidden>Entrar / cadastrar</a>
     <div class="nav-user" id="navUser">
       <div class="user-trigger" onclick="toggleDropdown()">
         <div class="user-avatar"></div>
@@ -60,7 +63,9 @@
 
   <main>
     <div class="profile-container">
-      <section class="profile-header glass-panel">
+      <div class="perfil-topo">
+        <section class="perfil-resumo glass-panel">
+          <section class="profile-header">
         <div class="avatar-wrapper">
           <input type="file" id="inputNovaFoto" accept="image/*" style="display: none;">
           <div id="avatarPerfilBox" class="avatar-perfil-box">
@@ -70,106 +75,74 @@
         </div>
 
         <div class="profile-info">
-          <h2 id="profileNameDisplay">Carregando...</h2>
+          <div class="perfil-nome-linha"><h2 id="profileNameDisplay">Carregando...</h2>
+          <button type="button" id="btnEditarNome" class="perfil-pin" hidden aria-label="Alterar nome de usuário" title="Alterar nome de usuário"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="m16 3 5 5L8 21H3v-5zM13 6l5 5"/></svg></button></div>
+          <form id="formNomePerfil" class="perfil-nome-form" hidden><label for="novoNomePerfil">Novo nome de usuário</label><input id="novoNomePerfil" maxlength="40" required><div><button type="submit">Salvar</button> <button id="cancelarNomePerfil" type="button">Cancelar</button></div><p id="statusNomePerfil" role="status"></p></form>
           <p id="profileEmailDisplay">Avaliador da Comunidade</p>
         </div>
       </section>
-
-      <div class="dashboard-split">
-        <section class="stats-column user-stats">
-          <h3 class="column-title">
-            <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none"
-              stroke-linecap="round" stroke-linejoin="round">
-              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-              <circle cx="12" cy="7" r="4"></circle>
-            </svg>
-            <span id="tituloStatsUsuario">Seu Desempenho</span>
-          </h3>
-
-          <div class="stats-grid-2x2">
-            <div class="stat-card glass-panel user-card">
-              <div class="stat-icon">🥫</div>
-              <div class="stat-data">
-                <span class="stat-value" id="userTotalLatas">0</span>
-                <span class="stat-label">Latas Registradas</span>
-              </div>
-            </div>
-
-            <div class="stat-card glass-panel user-card">
-              <div class="stat-icon">💸</div>
-              <div class="stat-data">
-                <span class="stat-value" id="userGasto">R$ 0,00</span>
-                <span class="stat-label">Investimento</span>
-              </div>
-            </div>
-
-            <div class="stat-card glass-panel user-card">
-              <div class="stat-icon">⭐</div>
-              <div class="stat-data">
-                <span class="stat-value" id="userMedia">0.0</span>
-                <span class="stat-label">Média das Notas</span>
-              </div>
-            </div>
-
-            <div class="stat-card glass-panel user-card">
-              <div class="stat-icon">🏆</div>
-              <div class="stat-data">
-                <span class="stat-value text-small" id="userSaborFav">-</span>
-                <span class="stat-label">Sabor Favorito</span>
-              </div>
-            </div>
-          </div>
+          <dl class="perfil-resumo-stats" aria-label="Estatísticas individuais">
+          <div><dt>Latas registradas</dt><dd id="userTotalLatas">—</dd></div>
+          <div><dt>Investimento total</dt><dd id="userGasto">—</dd></div>
+          <div><dt>Média de preço por lata</dt><dd id="userMediaPreco">—</dd></div>
+          <div><dt>Média das notas</dt><dd id="userMedia">—</dd></div>
+          <div><dt>Sabor favorito</dt><dd id="userSaborFav">—</dd></div>
+        </dl>
         </section>
-
-        <section class="stats-column global-stats">
-          <h3 class="column-title global-title">
-            <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none"
-              stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="10"></circle>
-              <line x1="2" y1="12" x2="22" y2="12"></line>
-              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z">
-              </path>
-            </svg>
-            Comunidade
-          </h3>
-
-          <div class="stats-grid-2x2">
-            <div class="stat-card glass-panel global-card">
-              <div class="stat-icon">🥫</div>
-              <div class="stat-data">
-                <span class="stat-value" id="globalTotalLatas">0</span>
-                <span class="stat-label">Total do Sistema</span>
-              </div>
-            </div>
-
-            <div class="stat-card glass-panel global-card">
-              <div class="stat-icon">💰</div>
-              <div class="stat-data">
-                <span class="stat-value" id="globalGasto">R$ 0,00</span>
-                <span class="stat-label">Total investido em monstruosidade</span>
-              </div>
-            </div>
-
-            <div class="stat-card glass-panel global-card">
-              <div class="stat-icon">📊</div>
-              <div class="stat-data">
-                <span class="stat-value" id="globalMedia">0.0</span>
-                <span class="stat-label">Média Geral</span>
-              </div>
-            </div>
-
-            <div class="stat-card glass-panel global-card">
-              <div class="stat-icon">👑</div>
-              <div class="stat-data">
-                <span class="stat-value text-small" id="globalSaborFav">-</span>
-                <span class="stat-label">Queridinho da Galera</span>
-              </div>
-            </div>
-          </div>
-        </section>
+        <section id="perfil-fixada" class="perfil-publicacoes" hidden><h3 class="column-title">📌 Review fixada</h3><div id="perfil-fixada-feed" class="feed-container"></div></section>
       </div>
+      <section id="perfil-timeline" class="perfil-publicacoes" hidden><h3 class="column-title">Reviews publicadas</h3><div id="perfil-feed" class="feed-container"></div><p id="perfil-feed-status" role="status"></p><button type="button" id="perfil-mais" class="button" hidden>Carregar mais</button></section>
     </div>
   </main>
+
+  <div id="modal-container" class="modal-overlay" style="display: none">
+    <div class="modal-card">
+      <button id="btn-fechar-modal" class="close-button">&times;</button>
+      <h2 id="tituloRegistro">Editar avaliação</h2>
+      <form id="formAvaliacao">
+        <div class="grid grid-two">
+          <label>Monstro<input type="text" id="sujeito" name="sujeito" readonly /></label>
+          <label>Sabor do Monster<input type="text" name="sabor" id="modalSabor" list="listaSaboresModal"
+              placeholder="Digite ou selecione o sabor..." autocomplete="off">
+            <datalist id="listaSaboresModal"></datalist>
+          </label>
+        </div>
+        <div class="grid grid-two">
+          <label>Valor<input type="number" name="valor" min="0" max="10000" step="0.01" placeholder="R$9,99" required />
+          </label>
+          <label>Nota (0 a 10)<input type="number" name="nota" min="0" max="10" step="0.01" placeholder="8.5"
+              required />
+          </label>
+        </div>
+        <div class="grid grid-two">
+          <fieldset class="radio-group">
+            <legend>Valeu a pena?</legend>
+            <label><input type="radio" name="valeu_a_pena" value="true" required />Sim</label>
+            <label><input type="radio" name="valeu_a_pena" value="false" required />Não</label>
+          </fieldset>
+          <label>Foto do Monster<input type="file" id="foto" name="foto" accept="image/jpeg,image/png,image/webp" /></label>
+        </div>
+        <label>
+          Review (opcional)
+          <textarea name="review" maxlength="2000" placeholder="Conte o que achou do sabor, energia e sensação geral..."></textarea>
+        </label>
+        <!-- CAMPO DA MÚSICA -->
+        <label>
+          Trilha Sonora (NOVO)
+          <input type="text" id="buscaDeezer" placeholder="Digite a música e/ou artista..." autocomplete="off" />
+          <input type="hidden" id="musicaPreviewUrl" name="musica_preview" />
+        </label>
+        <div id="resultadosDeezer" style="display: flex; flex-direction: column; gap: 5px; max-height: 150px; overflow-y: auto;"></div>
+        <div id="musicaSelecionada" style="color: var(--monster-green); font-size: 0.9rem; font-weight: bold; margin-bottom: 10px;"></div>
+        <div class="footer">
+          <div class="hint">Rumo a Glória Eterna</div>
+          <button class="button" type="submit" id="btnSubmit">
+            Enviar avaliação
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <div id="modalSobre" class="modal-oculto">
     <div class="modal-conteudo">
@@ -200,7 +173,10 @@
     </div>
   </div>
   
-  <script src="perfil.js" defer></script>
+  <script src="../../config.public.js?v=1.0.0" defer></script>
+  <script src="../../seguranca.js?v=1.0.0" defer></script>
+  <script src="perfil-timeline.js?v=1.0.3" defer></script>
+  <script src="perfil.js?v=1.0.3" defer></script>
   <script>
     // ==========================================
     // LÓGICA DE LOGOUT REAL E SEGURO (ATUALIZADA)
@@ -211,20 +187,23 @@
         event.preventDefault();
 
         try {
-          await fetch(
-            "https://monster-reviews-api.onrender.com/api/auth/logout",
+          const resposta = await fetch(
+            (API_BASE + "/auth/logout"),
             {
               method: "POST",
+              headers: {"CSRF-Token": csrfToken},
               credentials: "include",
             },
           );
 
+          if (!resposta.ok) throw new Error("Não foi possível sair");
+          sessionStorage.clear();
           localStorage.removeItem("userRole");
 
-          window.location.href = "../login/login.html";
+          window.location.replace("../../index.html");
         } catch (erro) {
           console.error("Erro ao deslogar via API:", erro);
-          window.location.href = "../login/login.html";
+          alert("Não foi possível sair. Tente novamente.");
         }
       });
   </script>

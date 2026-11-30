@@ -12,9 +12,11 @@ if (btnHamburguer && navLinks) {
 // CONFIGURAÇÕES, CACHE IMEDIATO E GERENCIAMENTO DE AVATARES
 // ==========================================================================
 
-let usuarioLogado = sessionStorage.getItem("cache_usuario") || "";
-let emailLogado = sessionStorage.getItem("cache_email") || "";
+let usuarioLogado = "";
+let emailLogado = "";
 let targetUser = "";
+let targetId = "";
+let sessaoPerfil = null;
 let isMeuPerfil = false;
 let csrfToken = ""; // 🛡️ NOSSA VARIÁVEL GLOBAL DO CSRF
 
@@ -23,7 +25,7 @@ let csrfToken = ""; // 🛡️ NOSSA VARIÁVEL GLOBAL DO CSRF
 // ==========================================
 async function obterCsrfToken() {
   try {
-    const response = await fetch("https://monster-reviews-api.onrender.com/api/token-seguranca", {
+    const response = await fetch((API_BASE + "/token-seguranca"), {
       method: "GET",
       credentials: "include"
     });
@@ -57,7 +59,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       avatarNav.style.backgroundSize = "cover";
       avatarNav.style.backgroundPosition = "center";
       avatarNav.style.backgroundRepeat = "no-repeat";
-      avatarNav.style.backgroundImage = `url(${avatarSalvo})`;
+      avatarNav.style.backgroundImage = `url("${urlSegura(avatarSalvo,"imagem")}")`;
       avatarNav.textContent = "";
     } else {
       avatarNav.style.backgroundImage = "none";
@@ -67,17 +69,22 @@ document.addEventListener("DOMContentLoaded", async () => {
 });
 
 // Executa o cache imediatamente para evitar a piscada visual
-aplicarCacheImediato();
+
 
 function aplicarCacheImediato() {
-  const urlParams = new URLSearchParams(window.location.search);
-  targetUser = urlParams.get("user") || usuarioLogado;
-  isMeuPerfil = targetUser === usuarioLogado;
+  isMeuPerfil = !!sessaoPerfil && String(sessaoPerfil.id) === targetId;
+  const linkMeuPerfil = document.getElementById('navMeuPerfil');
+  if (linkMeuPerfil) {
+    linkMeuPerfil.href = sessaoPerfil ? './perfil.html' : '../login/login.html';
+    linkMeuPerfil.classList.toggle('active', isMeuPerfil);
+    if (isMeuPerfil) linkMeuPerfil.setAttribute('aria-current', 'page');
+    else linkMeuPerfil.removeAttribute('aria-current');
+  }
 
-  document.addEventListener("DOMContentLoaded", () => {
+  {
     const profileNameEl = document.getElementById("profileNameDisplay");
     const loggedUserEl = document.getElementById("loggedUser");
-    const tituloStats = document.getElementById("tituloStatsUsuario");
+
     const avatarBox = document.getElementById('avatarPerfilBox');
     const inputFoto = document.getElementById('inputNovaFoto');
     const overlayEditar = document.getElementById('overlayEditarFoto');
@@ -87,28 +94,9 @@ function aplicarCacheImediato() {
   
     if (!isMeuPerfil) {
       if (overlayEditar) overlayEditar.remove();
-      if (tituloStats) tituloStats.textContent = `Desempenho de ${targetUser}`;
 
-      if (!document.getElementById("btnVoltarPerfil")) {
-        const btnVoltar = document.createElement("button");
-        btnVoltar.id = "btnVoltarPerfil";
-        btnVoltar.innerHTML = "Ver meu perfil";
-        btnVoltar.style.padding = "8px 16px";
-        btnVoltar.style.marginBottom = "15px";
-        btnVoltar.style.backgroundColor = "#2c3e50";
-        btnVoltar.style.color = "white";
-        btnVoltar.style.border = "none";
-        btnVoltar.style.borderRadius = "6px";
-        btnVoltar.style.cursor = "pointer";
-        btnVoltar.style.fontWeight = "bold";
-        btnVoltar.onclick = () => (window.location.href = "perfil.html");
 
-        if (profileNameEl && profileNameEl.parentNode) {
-          profileNameEl.parentNode.insertBefore(btnVoltar, profileNameEl);
-        }
-      }
-
-      const statsIds = ["userTotalLatas", "userGasto", "userMedia", "userSaborFav"];
+      const statsIds = ["userTotalLatas", "userGasto", "userMediaPreco", "userMedia", "userSaborFav"];
       statsIds.forEach(id => {
         const el = document.getElementById(id);
         if (el) el.textContent = "...";
@@ -120,14 +108,14 @@ function aplicarCacheImediato() {
       if (avatarBox) avatarBox.classList.add('avatar-editavel');
       
       // 2. Faz o clique na bolinha acionar o input invisível
-      if (avatarBox && inputFoto) {
+      if (avatarBox && inputFoto && isMeuPerfil) {
         avatarBox.addEventListener('click', () => {
           inputFoto.click();
         });
       }
 
       // 3. Captura quando o usuário escolhe a foto e FAZ O UPLOAD
-      if (inputFoto) {
+      if (inputFoto && isMeuPerfil) {
         inputFoto.addEventListener('change', async (event) => {
           const arquivo = event.target.files[0];
           
@@ -141,7 +129,7 @@ function aplicarCacheImediato() {
             formData.append("fotoPerfil", arquivo);
 
             try {
-              const resposta = await fetch("https://monster-reviews-api.onrender.com/api/usuarios/avatar", {
+              const resposta = await fetch((API_BASE + "/usuarios/avatar"), {
                 method: "POST",
                 headers: {
                   "CSRF-Token": csrfToken // 🛡️ INJEÇÃO DO CRACHÁ CSRF NO UPLOAD DO AVATAR
@@ -169,9 +157,9 @@ function aplicarCacheImediato() {
           }
         });
       }
-      if (tituloStats) tituloStats.textContent = "Seu Desempenho";
+
     }
-  });
+  }
 
   carregarRanking();
 }
@@ -192,7 +180,7 @@ function atualizarAvatarPerfil(source) {
     avatarBox.style.backgroundSize = "cover";
     avatarBox.style.backgroundPosition = "center";
     avatarBox.style.backgroundRepeat = "no-repeat";
-    avatarBox.style.backgroundImage = `url(${source})`;
+    avatarBox.style.backgroundImage = `url("${urlSegura(source,"imagem")}")`;
     
     avatarBox.innerHTML = "";
     if (overlay) avatarBox.appendChild(overlay);
@@ -201,7 +189,7 @@ function atualizarAvatarPerfil(source) {
     const iniciaisTarget = targetUser ? targetUser.substring(0, 2).toUpperCase() : "US";
     avatarBox.style.background = "linear-gradient(135deg,#e74c3c,#c0392b)";
     avatarBox.style.backgroundImage = "none";
-    avatarBox.innerHTML = iniciaisTarget;
+    avatarBox.textContent = iniciaisTarget;
     if (overlay) avatarBox.appendChild(overlay);
   }
 }
@@ -218,7 +206,7 @@ function atualizarAvatarNavbar() {
     avatarNav.style.backgroundSize = "cover";
     avatarNav.style.backgroundPosition = "center";
     avatarNav.style.backgroundRepeat = "no-repeat";
-    avatarNav.style.backgroundImage = `url(${meuAvatarNavbar})`;
+    avatarNav.style.backgroundImage = `url("${urlSegura(meuAvatarNavbar,"imagem")}")`;
     avatarNav.textContent = "";
   } else {
     const iniciaisLogado = usuarioLogado ? usuarioLogado.substring(0, 2).toUpperCase() : "US";
@@ -233,39 +221,38 @@ function atualizarAvatarNavbar() {
 
 async function verificarSessaoPerfil() {
   try {
-    const resposta = await fetch("https://monster-reviews-api.onrender.com/api/auth/me", {
-      method: "GET",
-      credentials: "include",
-    });
-
-    if (!resposta.ok) {
-      sessionStorage.clear();
-      window.location.href = "../login/login.html";
-      return;
-    }
-
-    const dadosUsuario = await resposta.json();
-    usuarioLogado = dadosUsuario.login;
-    emailLogado = dadosUsuario.email || "";
-
-    sessionStorage.setItem("cache_usuario", usuarioLogado);
-    sessionStorage.setItem("cache_email", emailLogado);
-
-    const urlParams = new URLSearchParams(window.location.search);
-    targetUser = urlParams.get("user") || usuarioLogado;
-    isMeuPerfil = targetUser === usuarioLogado;
-
-    inicializarStructurePerfil();
-  } catch (erro) {
-    console.error("Erro ao verificar sessão no perfil:", erro);
-    window.location.href = "../login/login.html";
-  }
+    const resposta = await fetch(API_BASE + "/auth/me", {credentials:"include"});
+    if (resposta.ok) {
+      sessaoPerfil = await resposta.json();
+      usuarioLogado = sessaoPerfil.login;
+      emailLogado = sessaoPerfil.email || "";
+      sessionStorage.setItem("cache_usuario",usuarioLogado);
+      sessionStorage.setItem("cache_email",emailLogado);
+      if(sessaoPerfil.avatarUrl)sessionStorage.setItem(`cache_avatar_${usuarioLogado}`,sessaoPerfil.avatarUrl);
+    } else if(resposta.status === 401) {
+      document.getElementById("navUser").style.display="none";
+      document.getElementById("entrarVisitante").hidden=false;
+      sessionStorage.removeItem("cache_usuario");sessionStorage.removeItem("cache_email");
+    } else throw new Error("Não foi possível verificar a sessão.");
+    const params=new URLSearchParams(location.search);
+    const id=params.get("id"), nome=params.get("user");
+    if(!id&&!nome&&!sessaoPerfil){location.replace("../login/login.html");return;}
+    const consulta=id?`id=${encodeURIComponent(id)}`:nome?`user=${encodeURIComponent(nome)}`:`id=${encodeURIComponent(sessaoPerfil.id)}`;
+    const r=await fetch(`${API_BASE}/estatisticas?${consulta}`);
+    const dados=await r.json();
+    if(!r.ok||!dados.usuario?.id)throw new Error(dados.erro||"Perfil não encontrado.");
+    targetUser=dados.usuario.nome;targetId=String(dados.usuario.id);
+    // Canonicaliza links antigos quando ainda resolvem um nome existente.
+    if(params.has("user"))history.replaceState(null,"",`?id=${encodeURIComponent(targetId)}`);
+    aplicarCacheImediato();
+    inicializarStructurePerfil(dados);
+  }catch(erro){console.error(erro);document.getElementById("profileNameDisplay").textContent=erro.message||"Não foi possível carregar o perfil.";}
 }
 
 // Inicializa a checagem com o servidor
 verificarSessaoPerfil();
 
-function inicializarStructurePerfil() {
+function inicializarStructurePerfil(dados) {
   document.getElementById("profileNameDisplay").textContent = targetUser;
   document.getElementById("loggedUser").textContent = usuarioLogado;
 
@@ -274,17 +261,18 @@ function inicializarStructurePerfil() {
   if (loggedUserEmailEl && emailLogado) {
     loggedUserEmailEl.textContent = emailLogado;
   }
-  carregarEstatisticas(targetUser);
+  if (usuarioLogado) atualizarAvatarNavbar();
+  carregarEstatisticas(targetUser,dados);
+  window.iniciarTimelinePerfil({id:targetId,nome:targetUser,sessao:sessaoPerfil});
+  if(isMeuPerfil) prepararTrocaNome();
 }
 
 // ==========================================================================
 // BUSCA DE ESTATÍSTICAS E SINCRONIZAÇÃO DE DADOS EM TEMPO REAL
 // ==========================================================================
-async function carregarEstatisticas(target) {
+async function carregarEstatisticas(target, dados) {
   try {
-    const url = `https://monster-reviews-api.onrender.com/api/estatisticas?user=${encodeURIComponent(target)}`;
-    const resposta = await fetch(url, { method: "GET", credentials: "include" });
-    const dados = await resposta.json();
+
 
     const urlFotoReal = dados.usuario?.avatarUrl || dados.avatarUrl;
 
@@ -302,17 +290,16 @@ async function carregarEstatisticas(target) {
       atualizarAvatarPerfil(null);
     }
 
-    // Alimenta os dados globais na tela
-    document.getElementById("globalTotalLatas").textContent = dados.global.totalLatas;
-    document.getElementById("globalGasto").textContent = `R$ ${dados.global.totalGasto.toFixed(2).replace(".", ",")}`;
-    document.getElementById("globalMedia").textContent = dados.global.mediaNotas.toFixed(1);
-    document.getElementById("globalSaborFav").textContent = dados.global.saborFavorito;
 
     // Alimenta os dados específicos do usuário
-    document.getElementById("userTotalLatas").textContent = dados.usuario.totalLatas;
-    document.getElementById("userGasto").textContent = `R$ ${dados.usuario.totalGasto.toFixed(2).replace(".", ",")}`;
-    document.getElementById("userMedia").textContent = dados.usuario.mediaNotas.toFixed(1);
-    document.getElementById("userSaborFav").textContent = dados.usuario.saborFavorito;
+    const total = Number(dados.usuario.totalLatas) || 0;
+    const gasto = Number(dados.usuario.totalGasto) || 0;
+    const moeda = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+    document.getElementById("userTotalLatas").textContent = total;
+    document.getElementById("userGasto").textContent = moeda.format(gasto);
+    document.getElementById("userMediaPreco").textContent = total > 0 ? moeda.format(gasto / total) : "—";
+    document.getElementById("userMedia").textContent = total > 0 ? Number(dados.usuario.mediaNotas || 0).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : "—";
+    document.getElementById("userSaborFav").textContent = dados.usuario.saborFavorito || "—";
 
   } catch (erro) {
     console.error("Erro ao carregar estatísticas:", erro);
@@ -324,7 +311,7 @@ async function carregarRanking() {
   const containerMobile = document.getElementById("ranking-container-mobile");
   
   try {
-    const respuesta = await fetch("https://monster-reviews-api.onrender.com/api/ranking");
+    const respuesta = await fetch((API_BASE + "/ranking"));
     const ranking = await respuesta.json();
     
     if (containerDesktop) containerDesktop.innerHTML = "";
@@ -347,9 +334,9 @@ async function carregarRanking() {
       const htmlLinha = `
         <div class="rank-info">
           <span class="rank-posicao">${iconePosicao}</span>
-          <span class="rank-nome" style="font-family: 'Nova Square';">${usuario._id}</span>
+          <a class="rank-nome" href="./perfil.html?id=${encodeURIComponent(usuario.autorId)}" style="font-family: 'Nova Square';">${escaparHTML(usuario._id)}</a>
         </div>
-        <div class="rank-latinhas">${usuario.totalLatinhas} 🥫</div>
+        <div class="rank-latinhas">${escaparHTML(usuario.totalLatinhas)} <img class="rank-monster" src="../../src/img/Cute-Monster.png" alt=""></div>
       `;
 
       if (containerDesktop) {
@@ -445,4 +432,15 @@ window.onclick = function(event) {
   if (modal && event.target == modal) {
     modal.style.display = "none";
   }
+}
+function prepararTrocaNome(){
+  const btn=document.getElementById('btnEditarNome'), form=document.getElementById('formNomePerfil'), input=document.getElementById('novoNomePerfil'), status=document.getElementById('statusNomePerfil');
+  btn.hidden=false;
+  btn.onclick=()=>{form.hidden=false;input.value=targetUser;status.textContent='';input.focus();};
+  document.getElementById('cancelarNomePerfil').onclick=()=>{form.hidden=true;};
+  form.onsubmit=async e=>{e.preventDefault();const nome=input.value.trim();if(!nome||nome===targetUser){form.hidden=true;return;}
+    const salvar=form.querySelector('[type=submit]');salvar.disabled=true;status.textContent='Salvando...';
+    try {await obterCsrfToken();const r=await fetch(API_BASE+'/usuarios/nome',{method:'PUT',credentials:'include',headers:{'Content-Type':'application/json','CSRF-Token':csrfToken},body:JSON.stringify({nome})});const dados=await r.json();if(!r.ok)throw new Error(dados.erro||'Não foi possível alterar o nome.');sessionStorage.removeItem(`cache_avatar_${targetUser}`);sessionStorage.setItem('cache_usuario',dados.nome);location.replace(`?id=${encodeURIComponent(targetId)}`);}
+    catch(e){status.textContent=e.message;}finally{salvar.disabled=false;}
+  };
 }

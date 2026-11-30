@@ -19,9 +19,11 @@ async function convertWebp(inputId) {
   return new Promise((resolve) => {
     const reader = new FileReader();
 
+    reader.onerror = () => resolve(null);
     reader.onload = (e) => {
       const img = new Image();
 
+      img.onerror = () => resolve(null);
       img.onload = () => {
         const canvas = document.createElement("canvas");
         const ctx = canvas.getContext("2d");
@@ -48,20 +50,25 @@ async function convertWebp(inputId) {
 // ==========================================================================
 // CONFIGURAÇÕES INICIAIS E CACHE IMEDIATO (ANTI-PISCADA)
 // ==========================================================================
-let loggedUser = sessionStorage.getItem("cache_usuario") || "";
-let userRole = sessionStorage.getItem("cache_cargo") || "user";
-let userEmail = sessionStorage.getItem("cache_email") || "";
+let loggedUser = "";
+let loggedId = "";
+let editandoId = null;
+let userRole = "user";
+let userEmail = "";
 let todasAvaliacoes = [];
 let filtrosAtivos = false;
 let paginaAtual = 1;
 let carregandoPosts = false;
+let feedPronto = false;
+let feedObserver = null;
+let feedGeracao = 0;
 let temMaisPosts = true;
 let filtroAtualSabor = "";
 let filtroAtualOrdem = "recentes";
 let filtroAtualSujeito = "";
 let csrfToken = ""; // 🛡️ NOSSO CRACHÁ GLOBAL
 const feedContainer = document.getElementById("feed-container");
-const cacheMemoriaAvatares = {};
+const cacheMemoriaAvatares = Object.create(null);
 const listaSabores = [
   "Original",
   "Zero Sugar",
@@ -102,7 +109,7 @@ function aplicarCacheImediato() {
     if (avatarNav) {
       const avatarSalvo = sessionStorage.getItem(`cache_avatar_${loggedUser}`);
       if (avatarSalvo) {
-        avatarNav.style.backgroundImage = `url(${avatarSalvo})`;
+        avatarNav.style.backgroundImage = `url("${urlSegura(avatarSalvo,"imagem")}")`;
         avatarNav.textContent = "";
       } else {
         avatarNav.style.backgroundImage = "none";
@@ -117,7 +124,7 @@ function aplicarCacheImediato() {
 // ==========================================
 async function obterCsrfToken() {
   try {
-    const response = await fetch("https://monster-reviews-api.onrender.com/api/token-seguranca", {
+    const response = await fetch((API_BASE + "/token-seguranca"), {
       method: "GET",
       credentials: "include"
     });
@@ -134,7 +141,7 @@ async function obterCsrfToken() {
 async function verificarSessao() {
   try {
     const resposta = await fetch(
-      "https://monster-reviews-api.onrender.com/api/auth/me",
+      (API_BASE + "/auth/me"),
       {
         method: "GET",
         credentials: "include",
@@ -143,13 +150,14 @@ async function verificarSessao() {
 
     if (!resposta.ok) {
       sessionStorage.clear();
-      window.location.href = "./pages/login/login.html";
-      return false;
+      await inicializarVisitante();
+      return true;
     }
 
     const dadosUsuario = await resposta.json();
 
     loggedUser = dadosUsuario.login;
+    loggedId = dadosUsuario.id;
     userRole = dadosUsuario.cargo || "user";
     userEmail = dadosUsuario.email || "";
 
@@ -162,8 +170,8 @@ async function verificarSessao() {
   } catch (erro) {
     console.error("Erro ao verificar sessão segura:", erro);
     sessionStorage.clear();
-    window.location.href = "./pages/login/login.html";
-    return false;
+    await inicializarVisitante();
+    return true;
   }
 }
 
@@ -189,6 +197,23 @@ function popularSelectsDeSabor() {
   });
 }
 
+async function inicializarVisitante() {
+  const linkPerfil = document.querySelector(
+    '.nav-links a[href="./pages/perfil/perfil.html"]'
+  );
+  if (linkPerfil) linkPerfil.href = "./pages/login/login.html";
+  loggedUser = loggedId = userEmail = ""; userRole = "user";
+  document.getElementById("navUser").style.display = "none";
+  document.getElementById("entrarVisitante").hidden = false;
+  const minhas = document.getElementById("checkMeusPosts"); if(minhas) minhas.disabled = true;
+  const btn = document.getElementById("btn-abrir-registro");
+  if (btn) {
+    btn.innerHTML = "<span>Entre para avaliar</span>";
+    btn.setAttribute("aria-label", "Entre para avaliar");
+  }
+  await Promise.all([carregarFeed(true), carregarRanking()]); ocultarLoading();
+}
+function exigirLogin() { if(loggedId)return true; window.location.href="./pages/login/login.html"; return false; }
 async function inicializarInterface(usuario) {
   const loggedUserEl = document.getElementById("loggedUser");
   const loggedUserEmailEl = document.getElementById("loggedUserEmail");
@@ -202,7 +227,7 @@ async function inicializarInterface(usuario) {
   if (avatarNav && usuario.login) {
     const avatarSalvo = sessionStorage.getItem(`cache_avatar_${usuario.login}`);
     if (avatarSalvo) {
-      avatarNav.style.backgroundImage = `url(${avatarSalvo})`;
+      avatarNav.style.backgroundImage = `url("${urlSegura(avatarSalvo,"imagem")}")`;
       avatarNav.textContent = "";
     } else {
       buscarAvatarEmSegundoPlano(usuario.login);
@@ -233,7 +258,7 @@ function ocultarLoading() {
 
 async function buscarAvatarEmSegundoPlano(usuario) {
   try {
-    const resposta = await fetch(`https://monster-reviews-api.onrender.com/api/estatisticas?user=${encodeURIComponent(usuario)}`);
+    const resposta = await fetch(`${API_BASE}/estatisticas?user=${encodeURIComponent(usuario)}`);
     const dados = await resposta.json();
     const urlFoto = dados.usuario?.avatarUrl || dados.avatarUrl;
 
@@ -243,7 +268,7 @@ async function buscarAvatarEmSegundoPlano(usuario) {
       sessionStorage.setItem(`cache_avatar_${usuario}`, urlFoto);
 
       if (avatarNav) {
-        avatarNav.style.backgroundImage = `url(${urlFoto})`;
+        avatarNav.style.backgroundImage = `url("${urlSegura(urlFoto,"imagem")}")`;
         avatarNav.textContent = "";
       }
     }
@@ -263,11 +288,12 @@ async function buscarAvatarEmSegundoPlano(usuario) {
 // 3. INICIALIZAÇÃO DOS COMPONENTES VISUAIS (DOM)
 // ==========================================
 document.addEventListener("DOMContentLoaded", async () => {
+  await obterCsrfToken();
   const logadoComSucesso = await verificarSessao();
   if (!logadoComSucesso) return;
-  
-  await obterCsrfToken(); // 🛡️ BUSCA O CRACHÁ ASSIM QUE ENTRA NA PÁGINA
-
+  feedPronto = true;
+  iniciarScroll();
+  inicializarCarrosselSabores();
   popularSelectsDeSabor();
 
   document.querySelectorAll(".tl-tab").forEach((tab) => {
@@ -287,6 +313,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (btnAbrirModal) {
     btnAbrirModal.addEventListener("click", (e) => {
       e.preventDefault();
+      if (!exigirLogin() || btnSubmit.disabled) return;
+      editandoId = null;
+      document.getElementById("foto").required = true;
+      document.getElementById("tituloRegistro").textContent = "Registrar Nova Latinha";
       modalContainer.style.display = "flex";
       document.body.style.overflow = "hidden";
       
@@ -296,7 +326,6 @@ document.addEventListener("DOMContentLoaded", async () => {
           modalCardElement.style.setProperty('--cor-glow', 'rgba(0, 255, 102, 0.15)');
       }
 
-      const btnSubmit = document.getElementById("btnSubmit");
       if (btnSubmit) {
           btnSubmit.style.backgroundColor = "#00ff66";
           btnSubmit.style.borderColor = "#00ff66";
@@ -309,10 +338,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  const fecharModal = () => {
+  const fecharModal = (forcar = false) => {
+    if (btnSubmit.disabled && forcar !== true) return;
     modalContainer.style.display = "none";
     document.body.style.overflow = "";
     if (formAvaliacao) formAvaliacao.reset();
+    editandoId = null;
+    document.getElementById("foto").required = true;
+    document.getElementById("musicaSelecionada").textContent = "";
+    document.getElementById("resultadosDeezer").textContent = "";
+    document.getElementById("btnSubmit").textContent = "Enviar avaliação";
     const inputSujeito = document.getElementById("sujeito");
     if (inputSujeito) inputSujeito.value = loggedUser;
   };
@@ -349,8 +384,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     formAvaliacao.addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (!exigirLogin()) return;
       const inputSabor = document.getElementById("modalSabor").value;
-      if (!listaSabores.includes(inputSabor)) {
+      if (!listaSabores.includes(inputSabor) && !(editandoId && inputSabor.trim() && inputSabor.length <= 80)) {
         alert("Selecione um sabor válido da lista de Monsters.");
         document.getElementById("modalSabor").focus();
         return;
@@ -361,7 +397,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       btnSubmit.innerText = "Enviando... 🚀";
       btnSubmit.disabled = true;
 
-      const corLata = coresMonsters[inputSabor] || "#43b581";
+      const corLata = Object.hasOwn(coresMonsters,inputSabor) ? coresMonsters[inputSabor] : "#43b581";
 
       const modalCardElement = formAvaliacao.closest(".modal-card");
       if (modalCardElement) {
@@ -391,7 +427,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         hintBar.style.setProperty('justify-content', 'center', 'important');
         hintBar.style.setProperty('border', `1px solid ${corLata}`, 'important');
         
-        hintBar.innerHTML = `<span style="position: relative; z-index: 1;">${textoOriginalHint}</span>`;
+        hintBar.innerHTML = `<span style="position: relative; z-index: 1;">${escaparHTML(textoOriginalHint)}</span>`;
         
         fillBar = document.createElement("div");
         fillBar.style.position = "absolute";
@@ -415,13 +451,14 @@ document.addEventListener("DOMContentLoaded", async () => {
       try {
         const formData = new FormData(formAvaliacao);
         const blobWebp = await convertWebp("foto");
+        if (!document.getElementById("foto").files.length) formData.delete("foto");
 
         if (blobWebp) {
           formData.set("foto", blobWebp, "imagem.webp");
         }
 
-        const resposta = await fetch("https://monster-reviews-api.onrender.com/api/avaliacoes", {
-          method: "POST",
+        const resposta = await fetch((API_BASE + "/avaliacoes") + (editandoId ? "/" + editandoId : ""), {
+          method: editandoId ? "PUT" : "POST",
           headers: {
             "CSRF-Token": csrfToken // 🛡️ CRACHÁ AQUI! (Não vai Content-Type porque é FormData)
           },
@@ -441,8 +478,8 @@ document.addEventListener("DOMContentLoaded", async () => {
           audioLatinha.play().catch(erro => console.warn("Áudio bloqueado:", erro));
           
           setTimeout(() => {
-            alert("Review postada com sucesso! 🔋");
-            fecharModal();
+            alert(editandoId ? "Review atualizada com sucesso!" : "Review postada com sucesso! 🔋");
+            fecharModal(true);
             location.reload();
           }, 400); 
           
@@ -461,7 +498,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         console.error("Erro no envio:", erro);
         alert("Erro ao conectar com o servidor.");
       } finally {
-        btnSubmit.innerText = textoOriginalBtn;
+        btnSubmit.innerText = editandoId ? "Salvar alterações" : textoOriginalBtn;
         btnSubmit.disabled = false;
       }
     });
@@ -519,6 +556,9 @@ async function carregarFeed(recarregarTudo = false) {
   if (!feedContainer) return;
 
   if (recarregarTudo) {
+    feedGeracao++;
+    carregandoPosts = false;
+    const fim = document.getElementById("msg-fim-feed"); if(fim) fim.style.display="none";
     paginaAtual = 1;
     temMaisPosts = true;
     feedContainer.innerHTML = ""; 
@@ -528,10 +568,11 @@ async function carregarFeed(recarregarTudo = false) {
   if (carregandoPosts || !temMaisPosts) return;
 
   carregandoPosts = true;
+  const geracao = feedGeracao;
 
   try {
     // Montando a URL inteligente
-    const url = new URL("https://monster-reviews-api.onrender.com/api/avaliacoes");
+    const url = new URL((API_BASE + "/avaliacoes"));
     url.searchParams.append("page", paginaAtual);
     url.searchParams.append("limit", 10);
     
@@ -541,8 +582,10 @@ async function carregarFeed(recarregarTudo = false) {
     if (filtroAtualOrdem) url.searchParams.append("ordem", filtroAtualOrdem);
 
     const resposta = await fetch(url.toString());
+    if (!resposta.ok) throw new Error("Falha ao carregar feed");
     const dados = await resposta.json();
 
+    if (geracao !== feedGeracao) return;
     temMaisPosts = dados.hasMore;
     
     if (recarregarTudo) {
@@ -556,11 +599,17 @@ async function carregarFeed(recarregarTudo = false) {
     paginaAtual++;
 
   } catch (erro) {
+    if (geracao !== feedGeracao) return;
+    temMaisPosts = false;
     feedContainer.innerHTML = "<p>❌ Erro ao conectar com o servidor do Render.</p>";
     console.error(erro);
   } finally {
-    carregandoPosts = false;
-    ocultarLoading(); 
+    if (geracao === feedGeracao) {
+      carregandoPosts = false;
+      ocultarLoading();
+      const sentinela = document.getElementById("sentinela-scroll");
+      if(feedObserver && sentinela){feedObserver.unobserve(sentinela);if(temMaisPosts)feedObserver.observe(sentinela);else {const fim=document.getElementById("msg-fim-feed");if(fim)fim.style.display="block";}}
+    } 
   }
 }
 
@@ -584,12 +633,14 @@ function renderizarPosts(dadosRecebidos) {
   }
   
   arrayAvaliacoes.forEach((post) => {
+    if (!/^[a-f0-9]{24}$/i.test(post._id)) return;
     const dataObjeto = new Date(post.createdAt);
     const dataFormatada = dataObjeto.toLocaleDateString("pt-BR");
     const horaFormatada = dataObjeto.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 
     const dataEHoraFinal = `${dataFormatada} · ${horaFormatada}`;
-    const estrelas = "★".repeat(Math.round(post.nota / 2)) + "☆".repeat(5 - Math.round(post.nota / 2));
+    const notaEstrelas = Math.max(0, Math.min(5, Math.round((Number(post.nota) || 0) / 2)));
+    const estrelas = "★".repeat(notaEstrelas) + "☆".repeat(5-notaEstrelas);
     const valeuClasse = post.valeu_a_pena ? "valeu-sim" : "valeu-nao";
     const valeuTexto = post.valeu_a_pena ? "Sim" : "Não";
 
@@ -597,7 +648,7 @@ function renderizarPosts(dadosRecebidos) {
     const iniciais = post.sujeito ? post.sujeito.substring(0, 2).toUpperCase() : "US";
 
     const arrayLikes = post.likes || [];
-    const jaCurtiu = arrayLikes.includes(loggedUser);
+    const jaCurtiu = !!loggedId && arrayLikes.includes(loggedId);
 
     const classeBotao = jaCurtiu ? 'post-action btn-curtir curtido' : 'post-action btn-curtir';
 
@@ -618,26 +669,26 @@ function renderizarPosts(dadosRecebidos) {
 
     if (post.musica_preview && post.musica_preview.includes("|||")) {
       const partes = post.musica_preview.split("|||");
-      const previewUrl = partes[0];
+      const previewUrl = urlSegura(partes[0], "musica");
       const nomeMusica = partes[1];
       const iconId = `music-icon-${post._id}`;
 
       // Texto da música que vai ficar lá no topo do post
       htmlMusicaTop = `
         <div style="font-size: 0.75rem; color: var(--monster-green); margin-top: 5px; display: flex; align-items: center; gap: 4px; font-weight: bold;">
-          <span id="${iconId}" class="icone-musica-feed" style="display: inline-block;">🎵</span> ${nomeMusica}
+          <span id="${iconId}" class="icone-musica-feed" style="display: inline-block;">🎵</span> ${escaparHTML(nomeMusica)}
         </div>
       `;
       
       // Transforma a foto da latinha em um botão gigante invisível para tocar a música
-      cliqueImagem = `onclick="tocarPausarMusica('${previewUrl}', '${iconId}')" style="cursor: pointer;"`;
+      cliqueImagem = previewUrl ? `style="cursor: pointer;"` : "";
     }
     
     const postArticle = document.createElement("article");
     postArticle.className = "post-card";
     postArticle.innerHTML = `
       <div class="post-head">
-        <div class="post-avatar" id="${avatarElementId}" data-usuario="${post.sujeito}" style="
+        <div class="post-avatar" id="${avatarElementId}" data-usuario="${escaparHTML(post.sujeito)}" style="
           background: linear-gradient(135deg,#e74c3c,#c0392b);
           background-size: cover;
           background-position: center;
@@ -648,12 +699,12 @@ function renderizarPosts(dadosRecebidos) {
           color: white;
           border-radius: 50%;
         ">
-          ${iniciais}
+          ${escaparHTML(iniciais)}
         </div>
         <div class="post-meta">
           <strong>
-            <a href="./pages/perfil/perfil.html?user=${encodeURIComponent(post.sujeito)}" style="color: inherit; text-decoration: none; font-family: 'Nova Square'" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'">
-              ${post.sujeito}
+            <a href="./pages/perfil/perfil.html?id=${encodeURIComponent(post.autorId)}" style="color: inherit; text-decoration: none; font-family: 'Nova Square'" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'">
+              ${escaparHTML(post.sujeito)}
             </a>
           </strong>
           <span>${dataEHoraFinal}</span>
@@ -662,27 +713,27 @@ function renderizarPosts(dadosRecebidos) {
       </div>
 
       <div class="post-image" ${cliqueImagem}>
-        <img src="${post.foto_url}" alt="Foto do Monster">
+        <img src="${escaparHTML(urlSegura(post.foto_url, "imagem"))}" alt="Foto do Monster">
       </div>
 
-      <div class="post-desc">${(post.review || "Sem descrição.").trim()}</div>
+      <div class="post-desc">${escaparHTML((post.review || "Sem descrição.").trim())}</div>
       
       <div class="post-info">
-        <div class="info-item"><span class="info-label">Sabor</span><span class="info-value">${post.sabor}</span></div>
+        <div class="info-item"><span class="info-label">Sabor</span><span class="info-value">${escaparHTML(post.sabor)}</span></div>
         <div class="info-item"><span class="info-label">Valor</span><span class="info-value">R$ ${Number(post.valor).toFixed(2).replace(".", ",")}</span></div>
         <div class="info-item"><span class="info-label">Nota</span><span class="info-value">${Number(post.nota).toFixed(1)} <span class="nota-stars">${estrelas}</span></span></div>
         <div class="info-item"><span class="info-label">Valeu a pena?</span><span class="info-value ${valeuClasse}">${valeuTexto}</span></div>
       </div>
 
       <div class="post-footer" style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 15px;">
-        <button class="${classeBotao}" onclick="toggleCurtida(this, '${post._id}')" style="color: ${corTexto}; background-color: ${bgBotao}; border: none; cursor: pointer; display: flex; align-items: center; gap: 8px; font-weight: bold; padding: 6px 12px; border-radius: 6px; transition: all 0.2s;">
+        <button class="${classeBotao}" style="color: ${corTexto}; background-color: ${bgBotao}; border: none; cursor: pointer; display: flex; align-items: center; gap: 8px; font-weight: bold; padding: 6px 12px; border-radius: 6px; transition: all 0.2s;">
           <svg viewBox="0 0 24 24" fill="${fillIcone}" stroke="${corIcone}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 20px; height: 20px;">
             <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
           </svg>
           <span class="contador-likes">${numLikes}</span>
         </button>
-        ${post.sujeito === loggedUser || userRole === "admin" ? `
-          <button class="post-action" onclick="deletarPost('${post._id}')" style="color: #ff4d4d; border: none; background: transparent; cursor: pointer; display: flex; align-items: center; gap: 5px; font-weight: bold; padding: 6px;">
+        ${loggedId && (post.autorId === loggedId || userRole === "admin") ? `
+          <button class="post-action" data-excluir="true" style="color: #ff4d4d; border: none; background: transparent; cursor: pointer; display: flex; align-items: center; gap: 5px; font-weight: bold; padding: 6px;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 18px; height: 18px;"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
             Excluir
           </button>
@@ -694,17 +745,27 @@ function renderizarPosts(dadosRecebidos) {
           <p class="comments-loading">Carregando comentários...</p>
         </div>
 
-        <form id="${formComentarioId}" class="comment-form" onsubmit="enviarComentario(event, '${post._id}')">
-          <input type="text" class="comment-input" placeholder="Escreva um comentário monstruoso..." required>
+        <form id="${formComentarioId}" class="comment-form">
+          <input type="text" class="comment-input" maxlength="1000" placeholder="Escreva um comentário monstruoso..." required>
           <button type="submit" class="comment-submit">Enviar</button>
         </form>
       </div>
     `;
 
+    postArticle.querySelector(".btn-curtir").addEventListener("click", e=>toggleCurtida(e.currentTarget,post._id));
+    postArticle.querySelector("[data-excluir]")?.addEventListener("click",()=>deletarPost(post._id));
+    postArticle.querySelector(".comment-form").addEventListener("submit",e=>enviarComentario(e,post._id));
+    const musica = urlSegura((post.musica_preview || "").split("|||")[0], "musica");
+    if (musica && post.musica_preview.includes("|||")) postArticle.querySelector(".post-image").addEventListener("click", () => tocarPausarMusica(musica, `music-icon-${post._id}`));
+    if (loggedId && post.autorId === loggedId) {
+      const editar = document.createElement("button"); editar.type="button"; editar.className="post-action"; editar.textContent="Editar";
+      editar.addEventListener("click", () => abrirEdicao(post)); postArticle.querySelector(".post-footer").insertBefore(editar, postArticle.querySelector("[data-excluir]"));
+    }
+    if (!loggedId) {const form=postArticle.querySelector(".comment-form");const a=document.createElement("a");a.href="./pages/login/login.html";a.textContent="Entre para comentar";form.replaceWith(a);}
     feedContainer.appendChild(postArticle);
 
     buscarComentariosDoPost(post._id, comentariosContainerId);
-    resolverAvatarDoCardFeed(post.sujeito, avatarElementId);
+    aplicarAvatarAtual(post.autorAvatarUrl, avatarElementId);
   });
 }
 
@@ -714,7 +775,7 @@ async function buscarComentariosDoPost(postId, containerId) {
   if (!container) return;
 
   try {
-    const resposta = await fetch(`https://monster-reviews-api.onrender.com/api/avaliacoes/${postId}/comentarios`);
+    const resposta = await fetch(`${API_BASE}/avaliacoes/${postId}/comentarios`);
     const comentarios = await resposta.json();
 
     if (comentarios.length === 0) {
@@ -725,20 +786,21 @@ async function buscarComentariosDoPost(postId, containerId) {
     container.innerHTML = ""; // Limpa o "Carregando..."
 
     comentarios.forEach(comentario => {
+      if (!/^[a-f0-9]{24}$/i.test(comentario._id) || !/^[a-f0-9]{24}$/i.test(comentario.avaliacaoId)) return;
       const dataComentario = new Date(comentario.createdAt).toLocaleDateString("pt-BR", { hour: '2-digit', minute: '2-digit' });
       const iniciais = comentario.sujeito ? comentario.sujeito.substring(0, 2).toUpperCase() : "US";
       const avatarComentarioId = `avatar-comment-${comentario._id}`;
 
       const arrayLikes = comentario.likes || [];
-      const jaCurtiu = arrayLikes.includes(loggedUser);
+      const jaCurtiu = !!loggedId && arrayLikes.includes(loggedId);
       const classeBotao = jaCurtiu ? 'btn-curtir-comentario curtido' : 'btn-curtir-comentario';
       const corIcone = jaCurtiu ? '#ff4d5a' : 'rgba(255,255,255,0.4)';
       const fillIcone = jaCurtiu ? '#ff4d5a' : 'none';
       const numLikes = arrayLikes.length;
 
-      const podeExcluir = (comentario.sujeito === loggedUser) || (userRole === "admin");
+      const podeExcluir = !!loggedId && (comentario.autorId === loggedId || userRole === "admin");
       const btnExcluirHtml = podeExcluir ? `
-        <button class="comment-delete-button" onclick="excluirComentario('${comentario._id}', '${comentario.avaliacaoId}')" title="Excluir">
+        <button class="comment-delete-button" title="Excluir">
           <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="3 6 5 6 21 6"></polyline>
             <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
@@ -751,24 +813,24 @@ async function buscarComentariosDoPost(postId, containerId) {
       divComentario.className = "comment-card";
 
       divComentario.innerHTML = `
-        <div class="comment-avatar post-avatar" id="${avatarComentarioId}" data-usuario="${comentario.sujeito}">
-          ${iniciais}
+        <div class="comment-avatar post-avatar" id="${avatarComentarioId}" data-usuario="${escaparHTML(comentario.sujeito)}">
+          ${escaparHTML(iniciais)}
         </div>
 
         <div class="comment-body">
           <div class="comment-header">
             <strong class="comment-author">
-              <a href="./pages/perfil/perfil.html?user=${encodeURIComponent(comentario.sujeito)}" class="comment-author-link">
-                ${comentario.sujeito}
+              <a href="./pages/perfil/perfil.html?id=${encodeURIComponent(comentario.autorId)}" class="comment-author-link">
+                ${escaparHTML(comentario.sujeito)}
               </a>
             </strong>
             <span class="comment-date">${dataComentario}</span>
           </div>
-          <p class="comment-text">${comentario.texto}</p>
+          <p class="comment-text">${escaparHTML(comentario.texto)}</p>
         </div>
 
         <div class="comment-actions">
-          <button class="${classeBotao} btn-curtir-comentario" onclick="toggleCurtidaComentario(this, '${comentario._id}')">
+          <button class="${classeBotao} btn-curtir-comentario">
             <svg viewBox="0 0 24 24" fill="${fillIcone}" stroke="${corIcone}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 16px; height: 16px;">
               <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
             </svg>
@@ -777,8 +839,10 @@ async function buscarComentariosDoPost(postId, containerId) {
           ${btnExcluirHtml}
         </div>
       `;
+      divComentario.querySelector(".btn-curtir-comentario").addEventListener("click",e=>toggleCurtidaComentario(e.currentTarget,comentario._id));
+      divComentario.querySelector(".comment-delete-button")?.addEventListener("click",()=>excluirComentario(comentario._id,comentario.avaliacaoId));
       container.appendChild(divComentario);
-      resolverAvatarDoCardFeed(comentario.sujeito, avatarComentarioId);
+      aplicarAvatarAtual(comentario.autorAvatarUrl, avatarComentarioId);
     });
   } catch (erro) {
     container.innerHTML = `<p style="color: #ff4d4d; font-size: 12px;">Erro ao carregar comentários.</p>`;
@@ -788,6 +852,7 @@ async function buscarComentariosDoPost(postId, containerId) {
 // Envia o novo comentário para o backend
 async function enviarComentario(event, postId) {
   event.preventDefault();
+  if (!exigirLogin()) return;
   const form = event.target;
   const input = form.querySelector('input');
   const texto = input.value.trim();
@@ -795,7 +860,7 @@ async function enviarComentario(event, postId) {
   if (!texto) return;
 
   try {
-    const resposta = await fetch(`https://monster-reviews-api.onrender.com/api/avaliacoes/${postId}/comentarios`, {
+    const resposta = await fetch(`${API_BASE}/avaliacoes/${postId}/comentarios`, {
       method: "POST",
       headers: { 
         "Content-Type": "application/json",
@@ -833,7 +898,7 @@ async function resolverAvatarDoCardFeed(usuario, elementId) {
       el.style.backgroundSize = "cover";
       el.style.backgroundPosition = "center";
       el.style.backgroundRepeat = "no-repeat";
-      el.style.backgroundImage = `url(${cacheSessao})`;
+      el.style.backgroundImage = `url("${urlSegura(cacheSessao,"imagem")}")`;
       el.textContent = "";
     } else {
       el.style.background = "linear-gradient(135deg,#e74c3c,#c0392b)";
@@ -851,7 +916,7 @@ async function resolverAvatarDoCardFeed(usuario, elementId) {
       el.style.backgroundSize = "cover";
       el.style.backgroundPosition = "center";
       el.style.backgroundRepeat = "no-repeat";
-      el.style.backgroundImage = `url(${cacheMemoriaAvatares[usuario]})`;
+      el.style.backgroundImage = `url("${urlSegura(cacheMemoriaAvatares[usuario],"imagem")}")`;
       el.textContent = "";
     } else {
       el.style.background = "linear-gradient(135deg,#e74c3c,#c0392b)";
@@ -863,13 +928,13 @@ async function resolverAvatarDoCardFeed(usuario, elementId) {
   try {
     cacheMemoriaAvatares[usuario] = "buscando";
 
-    const url = `https://monster-reviews-api.onrender.com/api/estatisticas?user=${encodeURIComponent(usuario)}`;
+    const url = `${API_BASE}/estatisticas?user=${encodeURIComponent(usuario)}`;
     const resposta = await fetch(url);
     const dados = await resposta.json();
     const urlFoto = dados.usuario?.avatarUrl || dados.avatarUrl;
 
     const atualizarTodosOsAvatares = (fotoUrl) => {
-      const avatares = document.querySelectorAll(`.post-avatar[data-usuario="${usuario}"]`);
+      const avatares = [...document.querySelectorAll(".post-avatar[data-usuario]")].filter(el => el.dataset.usuario === usuario);
       avatares.forEach(avatarEl => {
         if (fotoUrl) {
           avatarEl.style.background = "none";
@@ -877,7 +942,7 @@ async function resolverAvatarDoCardFeed(usuario, elementId) {
           avatarEl.style.backgroundSize = "cover";
           avatarEl.style.backgroundPosition = "center";
           avatarEl.style.backgroundRepeat = "no-repeat";
-          avatarEl.style.backgroundImage = `url(${fotoUrl})`;
+          avatarEl.style.backgroundImage = `url("${urlSegura(fotoUrl,"imagem")}")`;
           avatarEl.textContent = "";
         } else {
           avatarEl.style.background = "linear-gradient(135deg,#e74c3c,#c0392b)";
@@ -902,129 +967,30 @@ async function resolverAvatarDoCardFeed(usuario, elementId) {
   }
 }
 
-window.toggleCurtida = async function (btn, postId) {
-  const svg = btn.querySelector('svg');
-  const span = btn.querySelector('.contador-likes');
-  let count = parseInt(span.textContent);
-
-  const isCurtido = btn.classList.contains('curtido');
-
-  if (!isCurtido) {
-    btn.classList.add('curtido');
-    svg.style.fill = '#ff4d5a';
-    svg.style.stroke = '#ff4d5a';
-    btn.style.color = '#ff4d5a';
-    btn.style.backgroundColor = 'rgba(255, 77, 90, 0.08)';
-    span.textContent = count + 1;
-
-    setTimeout(() => {
-      if (btn.classList.contains('curtido')) {
-        btn.style.backgroundColor = 'transparent';
-      }
-    }, 200);
-
-  } else {
-    btn.classList.remove('curtido');
-    svg.style.fill = 'none';
-    svg.style.stroke = 'currentColor';
-    btn.style.color = 'var(--text-muted)';
-    btn.style.backgroundColor = 'transparent';
-    span.textContent = count - 1;
-  }
-
+async function sincronizarCurtida(btn, caminho, seletor) {
+  if (!exigirLogin() || btn.disabled) return;
+  btn.disabled = true;
   try {
-    const resposta = await fetch(`https://monster-reviews-api.onrender.com/api/avaliacoes/${postId}/curtidas`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "CSRF-Token": csrfToken // 🛡️ CRACHÁ AQUI!
-      },
-      credentials: "include"
-    });
-
-    if (!resposta.ok) {
-      const erroData = await resposta.json();
-      throw new Error(erroData.erro || "Falha ao curtir no servidor");
-    }
-  } catch (erro) {
-    console.error("❌ Erro na sincronização da curtida:", erro);
-
-    if (!isCurtido) {
-      svg.style.fill = 'none';
-      svg.style.stroke = 'currentColor';
-      btn.style.color = 'var(--text-muted)';
-      btn.style.backgroundColor = 'transparent';
-      span.textContent = count;
-    } else {
-      svg.style.fill = '#ff4d5a';
-      svg.style.stroke = '#ff4d5a';
-      btn.style.color = '#ff4d5a';
-      btn.style.backgroundColor = 'rgba(255, 77, 90, 0.08)';
-      span.textContent = count;
-    }
-
-    alert("Não foi possível registrar a curtida. Verifique sua conexão ou faça login novamente.");
-  }
-};
-
-window.toggleCurtidaComentario = async function (btn, comentarioId) {
-  const svg = btn.querySelector('svg');
-  const span = btn.querySelector('.contador-likes-comentario');
-  let count = parseInt(span.textContent);
-
-  const isCurtido = btn.classList.contains('curtido');
-
-  if (!isCurtido) {
-    btn.classList.add('curtido');
-    svg.style.fill = '#ff4d5a';
-    svg.style.stroke = '#ff4d5a';
-    btn.style.color = '#ff4d5a';
-    span.textContent = count + 1;
-  } else {
-    btn.classList.remove('curtido');
-    svg.style.fill = 'none';
-    svg.style.stroke = 'rgba(255,255,255,0.4)';
-    btn.style.color = 'rgba(255,255,255,0.4)';
-    span.textContent = count - 1;
-  }
-
-  try {
-    const resposta = await fetch(`https://monster-reviews-api.onrender.com/api/comentarios/${comentarioId}/curtidas`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "CSRF-Token": csrfToken // 🛡️ CRACHÁ AQUI!
-      },
-      credentials: "include"
-    });
-
-    if (!resposta.ok) {
-      throw new Error("Falha ao sincronizar curtida do comentário");
-    }
-  } catch (erro) {
-    console.error("❌ Erro na sincronização da curtida do comentário:", erro);
-
-    if (!isCurtido) {
-      btn.classList.remove('curtido');
-      svg.style.fill = 'none';
-      svg.style.stroke = 'rgba(255,255,255,0.4)';
-      btn.style.color = 'rgba(255,255,255,0.4)';
-      span.textContent = count;
-    } else {
-      btn.classList.add('curtido');
-      svg.style.fill = '#ff4d5a';
-      svg.style.stroke = '#ff4d5a';
-      btn.style.color = '#ff4d5a';
-      span.textContent = count;
-    }
-    alert("Não foi possível curtir o comentário. Verifique sua conexão.");
-  }
-};
+    const resposta = await fetch(`${API_BASE}/${caminho}/curtidas`, {method:"POST",credentials:"include",headers:{"Content-Type":"application/json","CSRF-Token":csrfToken},body:JSON.stringify({curtido:!btn.classList.contains("curtido")})});
+    const dados=await resposta.json(); if(!resposta.ok)throw new Error(dados.erro);
+    const curtido=dados.likes.includes(loggedId);btn.classList.toggle("curtido",curtido);btn.querySelector(seletor).textContent=dados.likes.length;
+    const svg=btn.querySelector("svg");svg.style.fill=curtido?"#ff4d5a":"none";svg.style.stroke=curtido?"#ff4d5a":"currentColor";btn.style.color=curtido?"#ff4d5a":"var(--text-muted)";
+  } catch(e){alert(e.message || "Não foi possível registrar a curtida.");}finally{btn.disabled=false;}
+}
+window.toggleCurtida=(btn,id)=>sincronizarCurtida(btn,`avaliacoes/${id}`,".contador-likes");
+window.toggleCurtidaComentario=(btn,id)=>sincronizarCurtida(btn,`comentarios/${id}`,".contador-likes-comentario");
+function abrirEdicao(post) {
+  if(!exigirLogin() || post.autorId!==loggedId || document.getElementById("btnSubmit").disabled)return;
+  const f=document.getElementById("formAvaliacao");f.reset();editandoId=post._id;
+  f.elements.sujeito.value=loggedUser;f.elements.sabor.value=post.sabor;f.elements.valor.value=post.valor;f.elements.nota.value=post.nota;f.elements.valeu_a_pena.value=String(post.valeu_a_pena);f.elements.review.value=post.review||"";f.elements.musica_preview.value=post.musica_preview||"";
+  document.getElementById("musicaSelecionada").textContent=(post.musica_preview||"").split("|||")[1]||"";
+  document.getElementById("foto").required=false;document.getElementById("tituloRegistro").textContent="Editar avaliação";document.getElementById("btnSubmit").textContent="Salvar alterações";document.getElementById("modal-container").style.display="flex";document.body.style.overflow="hidden";
+}
 
 async function deletarPost(id) {
   if (!confirm("Tem certeza que quer apagar essa review, monstro?")) return;
   try {
-    const resposta = await fetch(`https://monster-reviews-api.onrender.com/api/avaliacoes/${id}`, {
+    const resposta = await fetch(`${API_BASE}/avaliacoes/${id}`, {
       method: "DELETE",
       headers: {
         "Content-Type": "application/json",
@@ -1042,7 +1008,7 @@ window.excluirComentario = async function (comentarioId, postId) {
   if (!confirmacao) return;
 
   try {
-    const resposta = await fetch(`https://monster-reviews-api.onrender.com/api/comentarios/${comentarioId}`, {
+    const resposta = await fetch(`${API_BASE}/comentarios/${comentarioId}`, {
       method: "DELETE",
       headers: {
         "Content-Type": "application/json",
@@ -1068,7 +1034,7 @@ async function carregarRanking() {
   const containerMobile = document.getElementById("ranking-container-mobile");
   
   try {
-    const respuesta = await fetch("https://monster-reviews-api.onrender.com/api/ranking");
+    const respuesta = await fetch((API_BASE + "/ranking"));
     const ranking = await respuesta.json();
     
     if (containerDesktop) containerDesktop.innerHTML = "";
@@ -1091,9 +1057,12 @@ async function carregarRanking() {
       const htmlLinha = `
         <div class="rank-info">
           <span class="rank-posicao">${iconePosicao}</span>
-          <span class="rank-nome" style="font-family: 'Nova Square';">${usuario._id}</span>
+          <a class="rank-nome" href="./pages/perfil/perfil.html?id=${encodeURIComponent(usuario.autorId)}" style="font-family: 'Nova Square';">${escaparHTML(usuario._id)}</a>
         </div>
-        <div class="rank-latinhas">${usuario.totalLatinhas} 🥫</div>
+        <div class="rank-latinhas">
+          ${escaparHTML(usuario.totalLatinhas)}
+          <img src="./src/img/monstrinho.png" class="rank-monster" alt="">
+        </div>
       `;
 
       if (containerDesktop) {
@@ -1147,14 +1116,14 @@ window.onclick = function (event) {
 // ==========================================================================
 // SCROLL INFINITO (INTERSECTION OBSERVER)
 // ==========================================================================
-document.addEventListener("DOMContentLoaded", () => {
+function iniciarScroll() {
   const sentinela = document.getElementById("sentinela-scroll");
   const msgFimFeed = document.getElementById("msg-fim-feed");
 
   if (!sentinela) return;
 
   const observer = new IntersectionObserver((entries) => {
-    if (entries[0].isIntersecting && !carregandoPosts) {
+    if (feedPronto && entries[0].isIntersecting && !carregandoPosts) {
       if (temMaisPosts) {
         carregarFeed(false);
       } else {
@@ -1168,8 +1137,9 @@ document.addEventListener("DOMContentLoaded", () => {
     threshold: 0.1
   });
 
+  feedObserver = observer;
   observer.observe(sentinela);
-});
+}
 
 // ==========================================
 // CONTROLE DO MODAL DE RANKING NO MOBILE
@@ -1239,15 +1209,15 @@ document.addEventListener("DOMContentLoaded", () => {
           const musicas = dadosApi.results;
 
           musicas.forEach(musica => {
-            if (!musica.previewUrl) return;
+            if (!urlSegura(musica.previewUrl,"musica")) return;
 
             const item = document.createElement("div");
-            item.innerHTML = `🎵 <strong>${musica.trackName}</strong> - ${musica.artistName}`;
+            item.textContent = `🎵 ${musica.trackName} - ${musica.artistName}`;
             item.style.cssText = "padding: 8px; background: rgba(0,255,102,0.1); border: 1px solid var(--monster-green); border-radius: 6px; cursor: pointer; font-size: 0.85rem; color: #fff;";
             
             item.addEventListener("click", () => {
               inputHidden.value = `${musica.previewUrl}|||${musica.trackName} - ${musica.artistName}`;
-              divSelecionada.innerHTML = `✅ Selecionada: ${musica.trackName}`;
+              divSelecionada.textContent = `✅ Selecionada: ${musica.trackName}`;
               divResultados.innerHTML = "";
               inputBusca.value = ""; 
             });
@@ -1292,3 +1262,4 @@ window.tocarPausarMusica = function(url, iconId) {
 
   audioDeezer.onended = () => { icone.style.animation = "none"; };
 };
+function aplicarAvatarAtual(url,id){const el=document.getElementById(id),segura=urlSegura(url,"imagem");if(el&&segura){el.style.backgroundImage=`url("${segura}")`;el.style.backgroundSize="cover";el.style.backgroundPosition="center";el.textContent="";}}
