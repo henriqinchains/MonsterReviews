@@ -182,7 +182,7 @@ function renderizarPosts(dadosRecebidos, feedContainer, fixada = false) {
     postArticle.innerHTML = `
       <div class="post-head">
         <div class="post-avatar" id="${avatarElementId}" data-usuario="${escaparHTML(post.sujeito)}" style="
-          background: linear-gradient(135deg,#e74c3c,#c0392b);
+          background: linear-gradient(135deg,#00a844,#005c26);
           background-size: cover;
           background-position: center;
           display: flex;
