@@ -1,0 +1,72 @@
+/* MonsterReviews — somente a faixa de latinhas */
+.filtro-accordion[hidden], .cs-painel[hidden], .cs-lata [hidden] { display: none !important; }
+.cs-painel {
+  width: 100%; max-width: 550px; min-width: 0; box-sizing: border-box;
+  margin: 0 0 18px; padding: 0;
+  background-color: var(--bg-card, #1f2833);
+  border: 1px solid rgba(0, 255, 13, 0.2);
+  border-radius: 8px;
+  box-shadow: 0 6px 15px rgba(0, 0, 0, 0.3);
+  font-family: 'Nova Square', sans-serif;
+}
+.cs-janela {
+  position: relative; width: 100%; border-radius: inherit; overflow: hidden; scrollbar-width: none;
+  scroll-behavior: auto; touch-action: pan-y;
+}
+.cs-janela::-webkit-scrollbar { display: none; }
+.cs-janela.cs-rolagem-manual { overflow-x: auto; touch-action: pan-x pan-y; }
+.cs-faixa { display: flex; width: max-content; }
+.cs-grupo { display: flex; flex: none; gap: 8px; padding: 12px 8px 12px 0; }
+.cs-lata {
+  --cs-cor: #00ff66; position: relative; appearance: none; display: flex; align-items: center; justify-content: center;
+  flex: 0 0 78px; width: 78px; height: 120px; box-sizing: border-box; padding: 6px;
+  border: 0; border-radius: 10px; background: transparent; color: #dbe3e9;
+  font: inherit; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent;
+}
+.cs-lata img {
+  display: block; width: 62px; height: 104px; object-fit: contain;
+  filter: drop-shadow(0 3px 4px #0008); pointer-events: none;
+  transition: transform .2s ease, filter .2s ease, opacity .2s ease;
+}
+.cs-travado .cs-lata:not([aria-pressed='true']) img { opacity: .42; }
+.cs-travado .cs-lata:not([aria-pressed='true']) .cs-sem-imagem { opacity: .42; }
+.cs-lata[aria-pressed='true'] img {
+  transform: scale(1.08); filter: drop-shadow(0 0 5px var(--cs-cor)) drop-shadow(0 0 10px var(--cs-cor));
+}
+.cs-lata[aria-pressed='true'] .cs-sem-imagem { color: var(--cs-cor); text-shadow: 0 0 8px var(--cs-cor); }
+.cs-sem-imagem { font-size: .72rem; text-align: center; overflow-wrap: anywhere; }
+.cs-lata:focus-visible { outline: 2px solid var(--monster-green,#00ff66); outline-offset: -2px; }
+@media (max-width:480px) {
+  .cs-lata { flex-basis: 66px; width: 66px; height: 103px; }
+  .cs-lata img { width: 53px; height: 89px; }
+}
+@media (prefers-reduced-motion:reduce) { .cs-lata img { transition: none; } }
+
+/* Divisórias no centro dos espaços entre as latinhas, inclusive nas cópias do loop. */
+.cs-lata::after {
+  content: ''; position: absolute; top: 12%; bottom: 12%; right: -4px;
+  width: 1px; background: rgba(197, 198, 199, .16); pointer-events: none;
+}
+.cs-rolagem-manual .cs-grupo:last-child .cs-lata:last-child::after { display: none; }
+
+/* A chuva fica acima do fundo do body e abaixo de todos os componentes. */
+body.cs-chuva-ativa { isolation: isolate; }
+.cs-chuva {
+  position: fixed; inset: 0; z-index: -1;
+  pointer-events: none; overflow: hidden; user-select: none;
+}
+.cs-gota {
+  position: absolute; top: 0; display: block;
+  background-size: contain; background-repeat: no-repeat; background-position: center;
+  transform-origin: center; will-change: transform, opacity;
+  animation: cs-chuva-cair 7s linear infinite;
+}
+@keyframes cs-chuva-cair {
+  0% { transform: translateY(-140px) rotate(var(--cs-rot-start, 0deg)); opacity: 0; }
+  10%, 80% { opacity: var(--cs-gota-opacidade, .4); }
+  100% { transform: translateY(110vh) rotate(calc(var(--cs-rot-start, 0deg) + var(--cs-rot-delta, 0deg))); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cs-chuva { display: none !important; }
+  .cs-gota { animation: none; }
+}

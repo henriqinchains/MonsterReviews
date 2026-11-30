@@ -1,4 +1,4 @@
-const API_URL = "https://monster-reviews-api.onrender.com/api";
+const API_URL = (API_BASE + "");
 const footerLogin = document.querySelector('.footer-login');
 let tokenTemporario = "";
 let csrfToken = "";
@@ -372,13 +372,14 @@ function initRecuperacao() {
     msgRecuperacao.style.display = "none";
 
     try {
-      const resposta = await fetch(`${API_URL}/esqueci-senha`, {
+      const resposta = await fetch(`${API_URL}/auth/esqueci-senha`, {
         method: "POST",
         headers: { 
           "Content-Type": "application/json",
           "CSRF-Token": csrfToken
         },
         body: JSON.stringify({ email: emailDigitado }),
+        credentials: "include",
       });
 
       const dados = await resposta.json();
@@ -386,7 +387,7 @@ function initRecuperacao() {
 
       if (resposta.ok) {
         msgRecuperacao.style.color = "#00ff66";
-        msgRecuperacao.innerText = "Código enviado! Cheque seu email.";
+        msgRecuperacao.innerText = "Se o e-mail estiver cadastrado, você receberá um código.";
         emailInput.value = "";
         tokenTemporario = dados.tokenAuth;
 
@@ -441,7 +442,7 @@ function initReset() {
     msgReset.style.display = "none";
 
     try {
-      const resposta = await fetch(`${API_URL}/resetar-senha`, {
+      const resposta = await fetch(`${API_URL}/auth/resetar-senha`, {
         method: "POST",
         headers: { 
           "Content-Type": "application/json",
@@ -452,6 +453,7 @@ function initReset() {
           codigoDigitado: codigoDigitado,
           novaSenha: senha1,
         }),
+        credentials: "include",
       });
 
       const dados = await resposta.json();
