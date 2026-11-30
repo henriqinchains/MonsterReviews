@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Nova+Square&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="index.css" />
+  <link rel="stylesheet" href="index.css?v=1.0.4" />
   <link rel="stylesheet" href="carrossel.css?v=1.0.0" />
   <link rel="icon" href="src/img/monster.png" />
   <script>
@@ -26,8 +26,6 @@
 </head>
 
 <body>
-  <div class="rain"></div>
-
   <div id="loading-overlay" class="loading-overlay">
     <div class="spinner-container">
       <img src="./src/img/monster.png" alt="Logo do Monster Reviews" class="logo-loading">
@@ -45,7 +43,7 @@
         <line x1="3" y1="18" x2="21" y2="18"></line>
       </svg>
     </button>
-    <a href="/"><img src="./src/img/monster3.png" alt="" class="nav-logo-img"><span class="nav-logo">ONSTER</span><span
+    <a href="/" aria-label="Monster Reviews — Feed"><img src="./src/img/monster3.png" alt="" class="nav-logo-img"><span class="nav-logo">ONSTER</span><span
         class="nav-logo">
         REVIEWS</span></a>
 
@@ -92,7 +90,7 @@
         </button>
       </div>
 
-      <details class="filtro-accordion">
+      <details class="filtro-accordion" hidden>
         <summary class="btn-filtro">
           <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none"
             stroke-linecap="round" stroke-linejoin="round">
@@ -149,7 +147,7 @@
 
       <p id="msg-fim-feed"
         style="display: none; text-align: center; color: var(--text-muted); font-size: 0.9rem; padding: 20px; font-family: 'Nova Square', sans-serif;">
-        Você chegou ao fim, bom momento para abrir mais uma latinha!
+        Você já viu todas as latinhas cadastradas! 🥫
       </p>
     </section>
 
@@ -266,9 +264,8 @@
     independente, sem vínculo oficial com a Monster Energy.</footer>
   <script src="config.public.js?v=1.0.0" defer></script>
   <script src="seguranca.js?v=1.0.0" defer></script>
-  <script src="index.js?v=1.0.0" defer></script>
+  <script src="index.js?v=1.0.4" defer></script>
   <script src="carrossel.js?v=1.0.0" defer></script>
-  <script src="index.js" defer></script>
   <script>
     document.addEventListener("DOMContentLoaded", () => {
       // Evento de Abrir o Modal Sobre o Projeto
