@@ -9,6 +9,10 @@ const UsuarioSchema = new mongoose.Schema({
   expiracaoCodigo: { type: Date, default: null },
   codigo2FA: { type: String, default: null },
   expiracao2FA: { type: Date, default: null },
+  tokenVersion: { type: Number, default: 0 },
+  desafio2FA: String, tentativas2FA: { type: Number, default: 0 },
+  desafioRecuperacao: String, tentativasRecuperacao: { type: Number, default: 0 },
+  avaliacaoFixadaId: { type: mongoose.Schema.Types.ObjectId, ref: "Avaliacao", default: null },
   avatarUrl: { type: String, default: "" },
 }, { timestamps: true });
 

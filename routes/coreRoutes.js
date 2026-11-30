@@ -1,24 +1,22 @@
-const express = require("express");
-const router = express.Router();
-const coreController = require("../controllers/coreController");
-const { upload } = require("../middlewares/upload");
-const { commentLimiter, reviewLimiter } = require('../middlewares/rateLimiters');
-
-// Avaliações
-router.get("/avaliacoes", coreController.getAvaliacoes);
-router.post("/avaliacoes", reviewLimiter, upload.single("foto"), coreController.postAvaliacao);
-router.delete("/avaliacoes/:id", coreController.deleteAvaliacao);
-router.post("/avaliacoes/:id/curtidas", coreController.curtirAvaliacao);
-
-// Comentários
-router.get("/avaliacoes/:id/comentarios", coreController.getComentarios);
-router.post("/avaliacoes/:id/comentarios", commentLimiter, coreController.postComentario);
-router.delete("/comentarios/:id", coreController.deleteComentario);
-router.post("/comentarios/:id/curtidas", coreController.curtirComentario);
-
-// Stats & Users
-router.get("/ranking", coreController.getRanking);
-router.get("/estatisticas", coreController.getEstatisticas);
-router.post("/usuarios/avatar", upload.single("fotoPerfil"), coreController.atualizarAvatar);
-
-module.exports = router;
+const router=require('express').Router();
+const mongoose=require('mongoose');
+const c=require('../controllers/coreController');
+const {upload}=require('../middlewares/upload');
+const {verificarSessao}=require('../middlewares/auth');
+const {antiNoSql}=require('../middlewares/seguranca');
+const {commentLimiter,reviewLimiter}=require('../middlewares/rateLimiters');
+router.param('id',(req,res,next,id)=>mongoose.isObjectIdOrHexString(id)?next():res.status(400).json({erro:'ID inválido.'}));
+router.get('/avaliacoes',c.getAvaliacoes);
+router.get('/sabores', require('../controllers/saboresController'));
+router.post('/avaliacoes',verificarSessao,reviewLimiter,upload.single('foto'),antiNoSql,c.postAvaliacao);
+router.put('/avaliacoes/:id',verificarSessao,reviewLimiter,upload.single('foto'),antiNoSql,c.editarAvaliacao);
+router.delete('/avaliacoes/:id',verificarSessao,c.deleteAvaliacao);
+router.post('/avaliacoes/:id/curtidas',verificarSessao,c.curtirAvaliacao);
+router.get('/avaliacoes/:id/comentarios',c.getComentarios);
+router.post('/avaliacoes/:id/comentarios',verificarSessao,commentLimiter,c.postComentario);
+router.delete('/comentarios/:id',verificarSessao,c.deleteComentario);
+router.post('/comentarios/:id/curtidas',verificarSessao,c.curtirComentario);
+router.get('/ranking',c.getRanking);
+router.get('/estatisticas',c.getEstatisticas);
+router.post('/usuarios/avatar',verificarSessao,upload.single('fotoPerfil'),antiNoSql,c.atualizarAvatar);
+module.exports=router;

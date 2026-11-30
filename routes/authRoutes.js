@@ -1,13 +1,13 @@
-const express = require("express");
-const router = express.Router();
-const authController = require("../controllers/authController");
-
-router.post("/cadastro", authController.cadastro);
-router.post("/login", authController.login);
-router.post("/verify-2fa", authController.verify2FA);
-router.post("/logout", authController.logout);
-router.get("/me", authController.me);
-router.post("/esqueci-senha", authController.esqueciSenha);
-router.post("/resetar-senha", authController.resetarSenha);
-
-module.exports = router;
+const router = require('express').Router();
+const rateLimit = require('express-rate-limit');
+const c = require('../controllers/authController');
+const { verificarSessao } = require('../middlewares/auth');
+const limitar = (limit) => rateLimit({windowMs:15*60000,limit,standardHeaders:true,legacyHeaders:false,message:{erro:'Muitas tentativas. Aguarde 15 minutos.'}});
+router.post('/cadastro',limitar(5),c.cadastro);
+router.post('/login',limitar(5),c.login);
+router.post('/verify-2fa',limitar(15),c.verify2FA);
+router.post('/logout',c.logout);
+router.get('/me',verificarSessao,c.me);
+router.post('/esqueci-senha',limitar(5),c.esqueciSenha);
+router.post('/resetar-senha',limitar(15),c.resetarSenha);
+module.exports=router;

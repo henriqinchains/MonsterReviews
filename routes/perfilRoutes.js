@@ -1,0 +1,11 @@
+const router = require('express').Router();
+const mongoose = require('mongoose');
+const rateLimit = require('express-rate-limit');
+const { verificarSessao } = require('../middlewares/auth');
+const c = require('../controllers/perfilController');
+const nomeLimiter=rateLimit({windowMs:60*1000,limit:8,standardHeaders:true,legacyHeaders:false,message:{erro:'Muitas tentativas. Aguarde um minuto.'}});
+router.param('id',(req,res,next,id)=>mongoose.isObjectIdOrHexString(id)?next():res.status(400).json({erro:'ID inválido.'}));
+router.get('/usuarios/:id/avaliacoes',c.timeline);
+router.put('/usuarios/nome',verificarSessao,nomeLimiter,c.alterarNome);
+router.put('/usuarios/fixada',verificarSessao,c.fixar);
+module.exports=router;

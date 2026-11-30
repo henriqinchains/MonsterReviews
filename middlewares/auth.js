@@ -1,15 +1,13 @@
-const jwt = require("jsonwebtoken");
-
-// Só deixa passar quem tem o cookie de sessão válido
-exports.verificarSessao = (req, res, next) => {
-  const token = req.cookies.authToken;
-  if (!token) return res.status(401).json({ erro: "Acesso negado. Faça login." });
-
+const { verificar } = require('./tokens');
+const Usuario = require('../models/Usuario');
+exports.verificarSessao = async (req, res, next) => {
+  let d;
+  try { d = verificar(req.cookies.authToken, 'sessao'); }
+  catch { return res.status(401).json({ erro: 'Faça login novamente.' }); }
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.usuario = decoded; // Pendura os dados do usuário na requisição!
+    const u = await Usuario.findById(d.id).select('nome email cargo avatarUrl tokenVersion');
+    if (!u || (u.tokenVersion || 0) !== d.versao) return res.status(401).json({ erro: 'Sessão inválida.' });
+    req.usuario = { id: u._id, nome: u.nome, email: u.email, cargo: u.cargo, avatarUrl: u.avatarUrl };
     next();
-  } catch (err) {
-    return res.status(401).json({ erro: "Sessão inválida ou expirada." });
-  }
+  } catch (e) { next(e); }
 };

@@ -4,21 +4,22 @@
   "description": "Monster Reviews API",
   "main": "server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "node server.js"
+    "test": "node --test tests/*.test.js",
+    "start": "node server.js",
+    "migrate:v1": "node scripts/migrar-v1.js"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/guimad23-lang/Monster.git"
+    "url": "git+https://github.com/henriqinchains/MonsterReviews.git"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "bugs": {
-    "url": "https://github.com/guimad23-lang/Monster/issues"
+    "url": "https://github.com/henriqinchains/MonsterReviews/issues"
   },
-  "homepage": "https://github.com/guimad23-lang/Monster#readme",
+  "homepage": "https://github.com/henriqinchains/MonsterReviews/tree/backend",
   "dependencies": {
     "bcrypt": "^5.1.1",
     "cloudinary": "^2.10.0",

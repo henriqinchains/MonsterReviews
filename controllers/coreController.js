@@ -1,327 +1,101 @@
-const jwt = require("jsonwebtoken");
-const Avaliacao = require("../models/Avaliacao");
-const Comentario = require("../models/Comentario");
-const Usuario = require("../models/Usuario");
-const { cloudinary } = require("../middlewares/upload");
-
-// Função auxiliar
-const obterPublicIdDaUrl = (url) => {
-  if (!url) return null;
-  const partes = url.split('/');
-  return `${partes[partes.length - 2]}/${partes[partes.length - 1].split('.')[0]}`;
+const mongoose=require('mongoose');
+const Avaliacao=require('../models/Avaliacao');
+const Comentario=require('../models/Comentario');
+const Usuario=require('../models/Usuario');
+const {cloudinary,enviarImagem,imagemValida}=require('../middlewares/upload');
+const { validarAvaliacao }=require('../middlewares/validacao');
+const erro=(res,status,msg)=>res.status(status).json({erro:msg});
+const dono=(doc,req)=>String(doc.autorId)===String(req.usuario.id);
+const podeExcluir=(doc,req)=>dono(doc,req)||req.usuario.cargo==='admin';
+async function apagarImagem(url){
+  try {const u=new URL(url);if(u.protocol!=='https:'||u.hostname!=='res.cloudinary.com')return;const m=u.pathname.match(/\/image\/upload\/v\d+\/(MonsterReviews|MonsterAvatares)\/([^/]+)\.[a-z0-9]+$/i);if(m)await cloudinary.uploader.destroy(`${m[1]}/${m[2]}`);}catch{console.warn('Não foi possível limpar imagem antiga.');}
+}
+// O ID é a fonte de verdade; sujeito permanece apenas como registro legado.
+async function autoresAtuais(docs){
+  const ids=[...new Set(docs.map(d=>String(d.autorId)))];
+  const usuarios=await Usuario.find({_id:{$in:ids}}).select('nome avatarUrl').lean();
+  const mapa=new Map(usuarios.map(u=>[String(u._id),u]));
+  return docs.map(d=>{const u=mapa.get(String(d.autorId));return {...d,sujeito:u?.nome||d.sujeito,autorAvatarUrl:u?.avatarUrl||''};});
+}
+exports.autoresAtuais=autoresAtuais;
+function texto(s,max){return typeof s==='string'&&s.length<=max;}
+exports.getAvaliacoes=async(req,res)=>{
+  const {sabor,sujeito,ordem}=req.query;
+  if([sabor,sujeito,ordem].some(v=>v!==undefined&&!texto(v,100)))return erro(res,400,'Filtro inválido.');
+  const page=Number(req.query.page??1),limit=Number(req.query.limit??10);
+  if(!Number.isInteger(page)||page<1||page>10000||!Number.isInteger(limit)||limit<1||limit>50)return erro(res,400,'Paginação inválida.');
+  const query={};if(sabor)query.sabor=sabor;
+  if(sujeito){const u=await Usuario.findOne({nome:sujeito}).select('_id');if(!u)return res.json({avaliacoes:[],hasMore:false});query.autorId=u._id;}
+  const sorts={antigos:{createdAt:1},maior_nota:{nota:-1},menor_nota:{nota:1},menor_preco:{valor:1},recentes:{createdAt:-1}};
+  const sort=Object.hasOwn(sorts,ordem)?sorts[ordem]:sorts.recentes;
+  const skip=(page-1)*limit;
+  const docs=await Avaliacao.find(query).select('-commentVersion').sort({...sort,_id:1}).skip(skip).limit(limit+1).lean();
+  return res.json({avaliacoes:await autoresAtuais(docs.slice(0,limit)),hasMore:docs.length>limit});
 };
-
-// Exporte cada função do feed, ranking e avaliações:
-exports.getAvaliacoes = async (req, res) => { 
-  try {
-    // 1. Pegamos todos os parâmetros da URL
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 10;
-    const { sabor, sujeito, ordem } = req.query; 
-
-    // 2. Montamos o objeto de busca (query) dinamicamente
-    const query = {};
-    if (sabor) query.sabor = sabor;
-    if (sujeito) query.sujeito = sujeito;
-
-    // 3. Montamos a lógica de ordenação
-    let sortConfig = { createdAt: -1 }; // Padrão: Mais recentes
-    if (ordem === "antigos") sortConfig = { createdAt: 1 };
-    else if (ordem === "maior_nota") sortConfig = { nota: -1 };
-    else if (ordem === "menor_nota") sortConfig = { nota: 1 };
-    else if (ordem === "menor_preco") sortConfig = { valor: 1 };
-
-    // 4. Calcula o offset do scroll (skip)
-    const skip = (page - 1) * limit;
-
-    // 5. Busca no banco aplicando filtros, ordem e paginação juntos
-    const avaliacoes = await Avaliacao.find(query)
-      .sort(sortConfig)
-      .skip(skip)
-      .limit(limit);
-
-    // 6. Conta o total de latinhas MAS SÓ as que respeitam o filtro
-    const totalPosts = await Avaliacao.countDocuments(query);
-    const hasMore = (skip + avaliacoes.length) < totalPosts;
-
-    return res.status(200).json({
-      avaliacoes: avaliacoes,
-      hasMore: hasMore
-    });
-
-  } catch (erro) {
-    console.error("Erro ao buscar avaliações filtradas:", erro);
-    return res.status(500).json({ erro: "Erro ao carregar o feed." });
-  } 
+exports.postAvaliacao=async(req,res)=>{
+  const campos=validarAvaliacao(req.body);if(!campos||!imagemValida(req.file))return erro(res,400,'Confira sabor, preço, nota, texto e foto (JPEG, PNG ou WebP).');
+  const foto=await enviarImagem(req.file,'MonsterReviews');
+  try{const avaliacao=await Avaliacao.create({...campos,autorId:req.usuario.id,sujeito:req.usuario.nome,foto_url:foto});return res.status(201).json({mensagem:'Avaliação salva com sucesso!',avaliacao});}catch(e){await apagarImagem(foto);throw e;}
 };
-
-exports.postAvaliacao = async (req, res) => { 
-  try {
-    const token = req.cookies.authToken;
-    if (!token) return res.status(401).json({ erro: "Você precisa estar logado!" });
-    
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    let linkDaFotoNaNuvem = "";
-    
-    if (req.file) {
-      console.log("⏳ Subindo foto pro Cloudinary...");
-      const resultado = await cloudinary.uploader.upload(req.file.path, { folder: "MonsterReviews" });
-      linkDaFotoNaNuvem = resultado.secure_url;
-      console.log("✅ Foto na nuvem! Link:", linkDaFotoNaNuvem);
-    }
-
-    const novaAvaliacao = new Avaliacao({
-      sujeito: decoded.nome,
-      sabor: req.body.sabor,
-      valor: Number(req.body.valor),
-      nota: Number(req.body.nota),
-      review: req.body.review,
-      valeu_a_pena: req.body.valeu_a_pena === "true",
-      foto_url: linkDaFotoNaNuvem,
-      musica_preview: req.body.musica_preview
-    });
-
-    await novaAvaliacao.save();
-    return res.status(201).json({ mensagem: "Avaliação salva com sucesso!", avaliacao: novaAvaliacao });
-  } catch (erro) {
-    console.error("Erro ao postar avaliação:", erro);
-    return res.status(401).json({ erro: "Sessão inválida ou erro no envio." });
-  } 
+exports.editarAvaliacao=async(req,res)=>{
+  const doc=await Avaliacao.findById(req.params.id);if(!doc)return erro(res,404,'Avaliação não encontrada.');if(!dono(doc,req))return erro(res,403,'Somente o autor pode editar.');
+  const campos=validarAvaliacao(req.body);if(!campos||(req.file&&!imagemValida(req.file)))return erro(res,400,'Dados inválidos.');
+  const foto=req.file?await enviarImagem(req.file,'MonsterReviews'):null;
+  let atual;
+  try{atual=await Avaliacao.findOneAndUpdate({_id:doc._id,autorId:req.usuario.id,updatedAt:doc.updatedAt},{$set:{...campos,...(foto?{foto_url:foto}:{})}},{returnDocument:'after',runValidators:true});}catch(e){if(foto)await apagarImagem(foto);throw e;}
+  if(!atual){if(foto)await apagarImagem(foto);return erro(res,409,'Avaliação mudou. Atualize e tente novamente.');}
+  if(foto)await apagarImagem(doc.foto_url);
+  return res.json({mensagem:'Avaliação atualizada!',avaliacao:atual});
 };
-
-exports.deleteAvaliacao = async (req, res) => { 
-  try {
-    const token = req.cookies.authToken;
-    if (!token) return res.status(401).json({ erro: "Acesso negado. Faça login novamente." });
-
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    const avaliacao = await Avaliacao.findById(req.params.id);
-
-    if (!avaliacao) return res.status(404).json({ erro: "Avaliação não encontrada." });
-
-    if (avaliacao.sujeito === decoded.nome || decoded.cargo === "admin") {
-      if (avaliacao.foto_url) {
-        const publicId = obterPublicIdDaUrl(avaliacao.foto_url);
-        if (publicId) await cloudinary.uploader.destroy(publicId);
-      }
-      await Avaliacao.findByIdAndDelete(req.params.id);
-      return res.status(200).json({ mensagem: "Avaliação excluída com sucesso! 🗑️" });
-    } else {
-      return res.status(403).json({ erro: "Você não tem permissão para excluir esta avaliação." });
-    }
-  } catch (erro) {
-    console.error("❌ Erro interno no servidor ao deletar:", erro);
-    if (erro.name === "JsonWebTokenError" || erro.name === "TokenExpiredError") {
-      return res.status(401).json({ erro: "Sessão expirada ou inválida. Faça login novamente." });
-    }
-    return res.status(500).json({ erro: "Erro interno ao tentar deletar a avaliação." });
-  }
+exports.deleteAvaliacao=async(req,res)=>{
+  let foto;let status=200;
+  await mongoose.connection.transaction(async(session)=>{
+    foto=null;status=200;
+    const doc=await Avaliacao.findById(req.params.id).session(session);
+    if(!doc){status=404;return;}if(!podeExcluir(doc,req)){status=403;return;}
+    await Avaliacao.deleteOne({_id:doc._id},{session});await Usuario.updateOne({_id:doc.autorId,avaliacaoFixadaId:doc._id},{$unset:{avaliacaoFixadaId:1}},{session});await Comentario.deleteMany({avaliacaoId:doc._id},{session});foto=doc.foto_url;
+  });
+  if(status!==200)return erro(res,status,status===404?'Avaliação não encontrada.':'Sem permissão.');
+  await apagarImagem(foto);return res.json({mensagem:'Avaliação excluída com sucesso!'});
 };
-
-exports.curtirAvaliacao = async (req, res) => { 
-  try {
-    const token = req.cookies.authToken;
-    if (!token) return res.status(401).json({ erro: "Você precisa estar logado para curtir, monstro!" });
-    
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    const avaliacao = await Avaliacao.findById(req.params.id);
-    
-    if (!avaliacao) return res.status(404).json({ erro: "Avaliação não encontrada." });
-
-    const indexLike = avaliacao.likes.indexOf(decoded.nome);
-    if (indexLike === -1) {
-      avaliacao.likes.push(decoded.nome);
-    } else {
-      avaliacao.likes.splice(indexLike, 1);
-    }
-
-    await avaliacao.save();
-    return res.status(200).json({ mensagem: indexLike === -1 ? "Like adicionado!" : "Like removido!", likes: avaliacao.likes });
-  } catch (erro) {
-    console.error("❌ Erro ao curtir a avaliação:", erro);
-    if (erro.name === "JsonWebTokenError" || erro.name === "TokenExpiredError") {
-      return res.status(401).json({ erro: "Sessão expirada. Faça login novamente." });
-    }
-    return res.status(500).json({ erro: "Erro interno ao processar a curtida." });
-  }
+function curtir(Model){return async(req,res)=>{
+  const id=req.usuario.id;
+  // estado explícito é idempotente; clientes antigos ainda podem alternar.
+  const desejado=req.body?.curtido;
+  if(desejado!==undefined&&typeof desejado!=='boolean')return erro(res,400,'Curtida inválida.');
+  const likes={$ifNull:['$likes',[]]};
+  const adicionar={$setUnion:[likes,[id]]},remover={$setDifference:[likes,[id]]};
+  const doc=await Model.findOneAndUpdate({_id:req.params.id},[{$set:{likes:desejado===undefined?{$cond:[{$in:[id,likes]},remover,adicionar]}:desejado?adicionar:remover}}],{returnDocument:'after',updatePipeline:true});
+  if(!doc)return erro(res,404,'Registro não encontrado.');return res.json({likes:doc.likes});
+};}
+exports.curtirAvaliacao=curtir(Avaliacao);exports.curtirComentario=curtir(Comentario);
+exports.getComentarios=async(req,res)=>res.json(await autoresAtuais(await Comentario.find({avaliacaoId:req.params.id}).sort({createdAt:1}).lean()));
+exports.postComentario=async(req,res)=>{
+  const texto=req.body?.texto;if(typeof texto!=='string'||!texto.trim()||texto.length>1000)return erro(res,400,'Comentário deve ter de 1 a 1000 caracteres.');
+  let doc;
+  await mongoose.connection.transaction(async(session)=>{
+    doc=null;
+    // Escrever no pai serializa a criação com a exclusão da avaliação.
+    const p=await Avaliacao.findOneAndUpdate({_id:req.params.id},{$inc:{commentVersion:1}},{session,timestamps:false});if(!p)return;
+    [doc]=await Comentario.create([{avaliacaoId:p._id,autorId:req.usuario.id,sujeito:req.usuario.nome,texto:texto.trim()}],{session});
+  });
+  return doc?res.status(201).json(doc):erro(res,404,'Avaliação não encontrada.');
 };
-
-exports.getComentarios = async (req, res) => { 
-  try {
-    const comentarios = await Comentario.find({ avaliacaoId: req.params.id }).sort({ createdAt: 1 }); // Ordem cronológica (mais antigos primeiro)
-    return res.status(200).json(comentarios);
-  } catch (erro) {
-    return res.status(500).json({ erro: "Erro ao buscar comentários." });
-  }
+exports.deleteComentario=async(req,res)=>{
+  const doc=await Comentario.findById(req.params.id);if(!doc)return erro(res,404,'Comentário não encontrado.');if(!podeExcluir(doc,req))return erro(res,403,'Sem permissão.');
+  await Comentario.deleteOne({_id:doc._id});return res.json({mensagem:'Comentário excluído com sucesso!'});
 };
-
-exports.postComentario = async (req, res) => { 
-  try {
-    const token = req.cookies.authToken;
-    if (!token) return res.status(401).json({ erro: "Você precisa estar logado para comentar, monstro!" });
-
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    const { texto } = req.body;
-
-    if (!texto) return res.status(400).json({ erro: "O comentário não pode estar vazio." });
-
-    const novoComentario = new Comentario({
-      avaliacaoId: req.params.id,
-      sujeito: decoded.nome, // Puxa direto da sessão segura do token
-      texto: texto
-    });
-
-    await novoComentario.save();
-    return res.status(201).json(novoComentario);
-  } catch (erro) {
-    return res.status(401).json({ erro: "Sessão inválida ou erro ao comentar." });
-  }
+exports.getRanking=async(req,res)=>res.json(await Avaliacao.aggregate([{$group:{_id:'$autorId',totalLatinhas:{$sum:1}}},{$lookup:{from:'usuarios',localField:'_id',foreignField:'_id',as:'autor'}},{$unwind:'$autor'},{$sort:{totalLatinhas:-1,_id:1}},{$limit:10},{$project:{_id:'$autor.nome',autorId:'$_id',totalLatinhas:1}}]));
+async function stats(match){const [s]=await Avaliacao.aggregate([{$match:match},{$group:{_id:null,totalLatas:{$sum:1},totalGasto:{$sum:'$valor'},mediaNotas:{$avg:'$nota'}}}]);const [f]=await Avaliacao.aggregate([{$match:match},{$group:{_id:'$sabor',count:{$sum:1}}},{$sort:{count:-1,_id:1}},{$limit:1}]);return {totalLatas:s?.totalLatas||0,totalGasto:s?.totalGasto||0,mediaNotas:s?.mediaNotas||0,saborFavorito:f?._id||'-'};}
+exports.getEstatisticas=async(req,res)=>{
+  const {user,id}=req.query;if((user!==undefined&&!texto(user,100))||(id!==undefined&&(typeof id!=='string'||!mongoose.isObjectIdOrHexString(id))))return erro(res,400,'Usuário inválido.');
+  const u=id?await Usuario.findById(id).select('_id nome avatarUrl'):user?await Usuario.findOne({nome:user}).select('_id nome avatarUrl'):null;
+  if((id||user)&&!u)return erro(res,404,'Perfil não encontrado.');
+  const [global,usuario]=await Promise.all([stats({}),stats(u?{autorId:u._id}:{_id:null})]);return res.json({global,usuario:{...usuario,id:u?._id||null,nome:u?.nome||'',avatarUrl:u?.avatarUrl||''}});
 };
-
-exports.deleteComentario = async (req, res) => { 
-  try {
-    const token = req.cookies.authToken;
-    if (!token) return res.status(401).json({ erro: "Acesso negado." });
-
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    const comentario = await Comentario.findById(req.params.id);
-
-    if (!comentario) return res.status(404).json({ erro: "Comentário não encontrado." });
-
-    // 🔒 REGRA DE NEGÓCIO: Só exclui se for o dono do comentário ou um ADMIN
-    if (comentario.sujeito !== decoded.nome && decoded.cargo !== "admin") {
-      return res.status(403).json({ erro: "Você não tem permissão para excluir este comentário." });
-    }
-
-    await Comentario.findByIdAndDelete(req.params.id);
-    return res.status(200).json({ mensagem: "Comentário excluído com sucesso!" });
-
-  } catch (erro) {
-    console.error("❌ Erro ao excluir comentário:", erro);
-    return res.status(500).json({ erro: "Erro interno do servidor." });
-  }
-};
-
-exports.curtirComentario = async (req, res) => { 
-  try {
-    const token = req.cookies.authToken;
-    if (!token) return res.status(401).json({ erro: "Você precisa estar logado para curtir, monstro!" });
-    
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    const comentario = await Comentario.findById(req.params.id);
-    
-    if (!comentario) return res.status(404).json({ erro: "Comentário não encontrado." });
-
-    // Se o nome do cara já está no array, tira (unlike). Se não tá, coloca (like).
-    const indexLike = comentario.likes.indexOf(decoded.nome);
-    if (indexLike === -1) {
-      comentario.likes.push(decoded.nome);
-    } else {
-      comentario.likes.splice(indexLike, 1);
-    }
-
-    await comentario.save();
-    return res.status(200).json({ 
-      mensagem: indexLike === -1 ? "Like adicionado!" : "Like removido!", 
-      likes: comentario.likes 
-    });
-  } catch (erro) {
-    console.error("❌ Erro ao curtir o comentário:", erro);
-    return res.status(500).json({ erro: "Erro interno ao processar a curtida." });
-  }
-};
-
-exports.getRanking = async (req, res) => { 
-  try {
-    const ranking = await Avaliacao.aggregate([
-      { $group: { _id: "$sujeito", totalLatinhas: { $sum: 1 } } },
-      { $sort: { totalLatinhas: -1 } },
-      { $limit: 10 },
-    ]);
-    return res.status(200).json(ranking);
-  } catch (erro) {
-    return res.status(500).json({ erro: "Erro ao gerar o painel de liderança." });
-  }
-};
-
-exports.getEstatisticas = async (req, res) => { 
-  try {
-    const user = req.query.user;
-    let dadosUsuarioBanco = null;
-    let statsUsuario = [];
-    let saborUsuario = [];
-
-    if (user) {
-      dadosUsuarioBanco = await Usuario.findOne({ nome: new RegExp("^" + user + "$", "i") });
-      statsUsuario = await Avaliacao.aggregate([
-        { $match: { sujeito: user } },
-        { $group: { _id: null, totalLatas: { $sum: 1 }, totalGasto: { $sum: "$valor" }, mediaNotas: { $avg: "$nota" } } },
-      ]);
-      saborUsuario = await Avaliacao.aggregate([
-        { $match: { sujeito: user } },
-        { $group: { _id: "$sabor", count: { $sum: 1 } } },
-        { $sort: { count: -1 } },
-        { $limit: 1 },
-      ]);
-    }
-
-    const statsGlobais = await Avaliacao.aggregate([
-      { $group: { _id: null, totalLatas: { $sum: 1 }, totalGasto: { $sum: "$valor" }, mediaNotas: { $avg: "$nota" } } },
-    ]);
-
-    const saborGlobal = await Avaliacao.aggregate([
-      { $group: { _id: "$sabor", count: { $sum: 1 } } },
-      { $sort: { count: -1 } },
-      { $limit: 1 },
-    ]);
-
-    return res.json({
-      global: {
-        totalLatas: statsGlobais[0]?.totalLatas || 0,
-        totalGasto: statsGlobais[0]?.totalGasto || 0,
-        mediaNotas: statsGlobais[0]?.mediaNotas || 0,
-        saborFavorito: saborGlobal[0]?._id || "-",
-      },
-      usuario: {
-        totalLatas: statsUsuario[0]?.totalLatas || 0,
-        totalGasto: statsUsuario[0]?.totalGasto || 0,
-        mediaNotas: statsUsuario[0]?.mediaNotas || 0,
-        saborFavorito: saborUsuario[0]?._id || "-",
-        avatarUrl: dadosUsuarioBanco ? dadosUsuarioBanco.avatarUrl : ""
-      },
-    });
-  } catch (erro) {
-    console.error("Erro na rota de estatísticas:", erro);
-    return res.status(500).json({ erro: "Erro ao processar as estatísticas no banco." });
-  }
-};
-
-exports.atualizarAvatar = async (req, res) => { 
-  try {
-    const token = req.cookies.authToken;
-    if (!token) return res.status(401).json({ erro: "Acesso negado. Faça login novamente." });
-
-    const verificado = jwt.verify(token, process.env.JWT_SECRET);
-    if (!req.file) return res.status(400).json({ erro: "Nenhuma imagem foi recebida." });
-
-    const usuario = await Usuario.findOne({ nome: new RegExp("^" + verificado.nome + "$", "i") });
-    if (!usuario) return res.status(404).json({ erro: "Usuário não encontrado no banco." });
-
-    console.log("⏳ Subindo avatar pro Cloudinary...");
-    const resultado = await cloudinary.uploader.upload(req.file.path, { folder: "MonsterAvatares" });
-    const linkCloudinary = resultado.secure_url;
-
-    if (usuario.avatarUrl && usuario.avatarUrl !== "") {
-      const publicIdAntigo = obterPublicIdDaUrl(usuario.avatarUrl);
-      if (publicIdAntigo) await cloudinary.uploader.destroy(publicIdAntigo);
-    }
-
-    usuario.avatarUrl = linkCloudinary;
-    await usuario.save();
-
-    return res.json({ mensagem: "Avatar atualizado com sucesso, monstro!", avatarUrl: linkCloudinary });
-  } catch (erro) {
-    console.error("❌ Erro na rota de avatar:", erro);
-    return res.status(500).json({ erro: "Erro interno no servidor ao atualizar avatar." });
-  }
+exports.atualizarAvatar=async(req,res)=>{
+  if(!imagemValida(req.file))return erro(res,400,'Imagem inválida.');
+  const foto=await enviarImagem(req.file,'MonsterAvatares');let antigo;
+  try{antigo=await Usuario.findOneAndUpdate({_id:req.usuario.id},{$set:{avatarUrl:foto}});}catch(e){await apagarImagem(foto);throw e;}
+  if(!antigo){await apagarImagem(foto);return erro(res,404,'Usuário não encontrado.');}await apagarImagem(antigo.avatarUrl);return res.json({mensagem:'Avatar atualizado!',avatarUrl:foto});
 };

@@ -1,98 +1,47 @@
-require("dotenv").config();
-const express = require("express");
-const mongoose = require("mongoose");
-const cors = require("cors");
-const rateLimit = require("express-rate-limit");
-const cookieParser = require("cookie-parser");
-const dns = require("dns");
-
-// 📦 Importando Middlewares e Rotas
-const seguranca = require("./middlewares/seguranca");
-const authRoutes = require("./routes/authRoutes");
-const coreRoutes = require("./routes/coreRoutes");
-
+const dns = require("node:dns");
 dns.setServers(["8.8.8.8", "8.8.4.4"]);
 
+require('dotenv').config();
+const express = require('express');
+const mongoose = require('mongoose');
+const cors = require('cors');
+const rateLimit = require('express-rate-limit');
+const cookieParser = require('cookie-parser');
+const seguranca = require('./middlewares/seguranca');
 const app = express();
-app.set("trust proxy", 1); 
-
-// ==========================================
-// CONFIGURAÇÕES GERAIS
-// ==========================================
-const allowedOrigins = [
-  "https://monstereviews.com.br", "http://127.0.0.1:5500", 
-  "http://localhost:5500", "http://localhost:3000", "http://127.0.0.1:3000"
-];
-
-app.use(cors({
-  origin: (origin, callback) => {
-    if (!origin || allowedOrigins.some(url => origin.startsWith(url))) return callback(null, true);
-    callback(new Error("Bloqueado pelo CORS do Monster Reviews!"));
-  },
-  credentials: true,
-  methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With", "Accept", "Origin", "CSRF-Token"],
-  exposedHeaders: ["RateLimit-Remaining"]
-}));
-
-app.use(cookieParser());
-app.use(express.json());
-
-// ==========================================
-// SEGURANÇA (RATE LIMITING)
-// ==========================================
-// 1. Limite geral da API: 100 acessos por minuto pra não derrubar o banco
-app.use("/api", rateLimit({ 
-  windowMs: 1 * 60 * 1000, 
-  limit: 100, 
-  standardHeaders: true, 
-  legacyHeaders: false,
-  message: { erro: "Muitas requisições. Tente novamente em instantes." }
-}));
-
-// 2. Limite restrito: Só 5 tentativas a cada 15 minutos nas rotas de Login e Cadastro
-app.use(["/api/auth/login", "/api/auth/cadastro"], rateLimit({ 
-  windowMs: 15 * 60 * 1000, 
-  limit: 5, 
-  standardHeaders: true, 
-  legacyHeaders: false,
-  message: { erro: "Muitas tentativas. Aguarde alguns minutos antes de tentar de novo." }
-}));
-
-// ==========================================
-// MÓDULOS DE ROTAS 
-// ==========================================
-app.use("/api/auth", authRoutes); 
-app.use("/api", coreRoutes);      
-
-
-// ==========================================
-// SEGURANÇA (Middlewares Globais)
-// ==========================================
-app.use(seguranca.antiNoSql);
-app.use(seguranca.csrfProtection);
-
-app.use("/api", rateLimit({ windowMs: 1 * 60 * 1000, limit: 100, standardHeaders: true, legacyHeaders: false }));
-app.use(["/api/auth/login", "/api/auth/cadastro"], rateLimit({ windowMs: 15 * 60 * 1000, limit: 5, standardHeaders: true, legacyHeaders: false }));
-
-// Rota de entrega do token CSRF para o frontend
-app.get("/api/token-seguranca", (req, res) => {
-  res.json({ token: req.csrfToken });
+app.disable('x-powered-by');
+app.set('trust proxy', Number(process.env.TRUST_PROXY || 1));
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || 'https://monstereviews.com.br').split(',').map(s=>s.trim());
+app.use(cors({ origin: (origin, cb) => cb(null, !origin || allowedOrigins.includes(origin)), credentials: true, methods: ['GET','POST','PUT','DELETE','OPTIONS'], allowedHeaders: ['Content-Type','CSRF-Token'] }));
+app.use('/api', (req,res,next)=> {
+  res.set('Cache-Control','no-store');
+  res.set('X-Content-Type-Options','nosniff');
+  if (req.get('Origin') && !allowedOrigins.includes(req.get('Origin'))) return res.status(403).json({erro:'Origem não autorizada.'});
+  next();
 });
-
-// ==========================================
-// MÓDULOS DE ROTAS
-// ==========================================
-app.use("/api/auth", authRoutes); // Tudo de login vai pra cá
-app.use("/api", coreRoutes);      // Tudo de feed e stats vai pra cá
-
-// ==========================================
-// BANCO DE DADOS & START
-// ==========================================
-mongoose.connect(process.env.DATABASE_URL, { family: 4 })
-  .then(() => {
-    console.log("✅ Conectado ao MongoDB com sucesso!");
-    const PORTA = process.env.PORT || 3000;
-    app.listen(PORTA, () => console.log(`🚀 Servidor MVC rodando na porta ${PORTA}`));
-  })
-  .catch((erro) => console.log("❌ Erro ao conectar no banco:", erro));
+app.use('/api', rateLimit({windowMs:60000,limit:100,standardHeaders:true,legacyHeaders:false,message:{erro:'Muitas requisições.'}}));
+app.use(cookieParser());
+app.use(express.json({limit:'32kb'}));
+app.use('/api', seguranca.antiNoSql, seguranca.csrfProtection);
+app.get('/api/token-seguranca', (req,res)=>res.json({token:req.csrfToken}));
+app.use('/api/auth', require('./routes/authRoutes'));
+app.use('/api', require('./routes/coreRoutes'));
+app.use('/api', require('./routes/perfilRoutes'));
+app.use((err,req,res,next)=> {
+  if (res.headersSent) return next(err);
+  console.error("[ERRO BACKEND]", err.name, err.message);
+  const status = err.code === 'LIMIT_FILE_SIZE' ? 413 : err.name === 'MulterError' || err.status === 400 || err.name === 'ValidationError' || err.name === 'CastError' ? 400 : 500;
+  res.status(status).json({erro:status === 500 ? 'Erro interno.' : 'Dados ou arquivo inválidos.'});
+});
+async function start() {
+  if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) throw new Error('JWT_SECRET deve ter pelo menos 32 caracteres aleatórios.');
+  await mongoose.connect(process.env.DATABASE_URL,{family:4});
+  await require('./controllers/perfilController').garantirIndiceNomes();
+  for (const name of ['avaliacoes','comentarios']) {
+    const legacy = await mongoose.connection.db.collection(name).findOne({$or:[{autorId:{$not:{$type:'objectId'}}},{likes:{$elemMatch:{$type:'string'}}}]},{projection:{_id:1}});
+    if (legacy) throw new Error('Dados legados detectados em '+name+'. Execute a migração v1 antes de iniciar.');
+  }
+  app.listen(process.env.PORT || 3000,()=>console.log('MonsterReviews API v1.0.0'));
+}
+if (require.main === module) start().catch(e=>{console.error('Falha ao iniciar:',e.message);process.exit(1);});
+module.exports=app;
