@@ -1,6 +1,6 @@
 # MonsterReviews
 
-**Versão 1.0.0**
+**Versão 1.0**
 
 O MonsterReviews é uma rede social independente desenvolvida por amigos para compartilhar experiências com os diferentes sabores de Monster Energy. A plataforma permite registrar avaliações, descobrir novos sabores, acompanhar o próprio consumo e interagir com outros membros da comunidade.
 
