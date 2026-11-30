@@ -1,6 +1,6 @@
 # MonsterReviews — Backend
 
-**Versão 1.0.0**
+**Versão 1.0**
 
 O backend do MonsterReviews é a API responsável pelo funcionamento da rede social de avaliações de Monster Energy. Ele conecta a interface ao banco de dados, gerencia as contas e publicações e fornece os recursos de interação e acompanhamento de estatísticas da comunidade.
 
