@@ -83,3 +83,13 @@ a.rank-nome,a.rank-nome:visited { color:#fff; text-decoration:none; } a.rank-nom
 .perfil-fixada-vazia p { color: var(--text-muted, #a8b4c2); max-width: 290px; margin: 0; font-size: .92rem; line-height: 1.6; }
 @media (max-width: 850px) { #perfil-fixada .perfil-fixada-vazia { min-height: 310px; } }
 @media (max-width: 500px) { #perfil-fixada .perfil-fixada-vazia { min-height: 250px; padding: 20px; } }
+
+/* Nomes e formulário de edição em telas estreitas. */
+@media (max-width: 480px) {
+  .profile-container { padding-inline: 12px; gap: 20px; }
+  .perfil-resumo .profile-header { gap: 12px; }
+  .perfil-resumo .avatar-wrapper { flex-shrink: 0; }
+  .perfil-resumo .perfil-nome-form > div { display: flex; flex-wrap: wrap; gap: 6px; }
+  .perfil-resumo .perfil-nome-form button { padding: 8px 10px; }
+  .perfil-resumo-stats > div { gap: 8px; }
+}
