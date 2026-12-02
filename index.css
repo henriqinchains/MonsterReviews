@@ -885,7 +885,7 @@ nav>a {
 }
 
 /* 5. LIDERANÇA --------------------------------------------------------------- */
-@media (min-width: 769px) {
+@media (min-width: 951px) {
   .mobile-only-link {
     display: none !important;
   }
@@ -1514,13 +1514,13 @@ textarea {
   }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 950px) {
   nav {
     padding: 0 15px;
   }
 
   .nav-logo {
-    font-size: 1.8rem;
+    font-size: clamp(1rem, 3.8vw, 1.55rem);
     white-space: nowrap;
     flex-grow: 1;
     text-align: center;
@@ -2189,4 +2189,79 @@ a.rank-nome:hover {
 #fecharModalRanking {
     line-height: 1;
     z-index: 2;
+}
+
+
+/* Responsividade: dimensões do cabeçalho e conteúdo sem alterar o tema. */
+.nav-brand { flex: 0 0 auto; white-space: nowrap; }
+.nav-links { min-width: 0; }
+.nav-user { min-width: 0; }
+.user-trigger .user-avatar, .user-trigger .chevron { flex-shrink: 0; }
+#loggedUser { min-width: 0; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-login-curto { display: none; }
+.post-meta, .info-item, .comment-body { min-width: 0; overflow-wrap: anywhere; }
+.post-avatar { flex-shrink: 0; }
+.post-desc, .comment-text, #resultadosDeezer, #musicaSelecionada { overflow-wrap: anywhere; }
+.post-info { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.comment-card { grid-template-columns: auto minmax(0, 1fr); }
+.post-card .post-footer { flex-wrap: wrap; }
+.modal-card { max-height: 90dvh; }
+.modal-card h2 { padding-right: 34px; overflow-wrap: anywhere; }
+.modal-card label, .modal-card fieldset, .modal-card input { min-width: 0; }
+.modal-oculto { overflow-y: auto; align-items: center; padding: 12px; }
+.modal-oculto .modal-conteudo { margin: auto; max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow-y: auto; }
+#modalRankingMobile .modal-conteudo { max-height: calc(100dvh - 24px); }
+#modalRankingMobile .panel-header { gap: 8px; }
+#modalRankingMobile .badge { flex-shrink: 0; white-space: nowrap; }
+
+@media (min-width: 951px) and (max-width: 1200px) {
+  nav { padding-inline: 16px; gap: 14px; }
+  .nav-brand { gap: 6px; }
+  .nav-logo { font-size: 1.6rem; }
+  .nav-links { gap: 16px; }
+  .nav-links a { font-size: .87rem; text-align: center; }
+  #loggedUser { max-width: 100px; }
+}
+@media (max-width: 950px) {
+  nav { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 8px; padding-inline: 12px; }
+  .hamburguer-btn { grid-column: 1; grid-row: 1; display: grid; place-items: center; width: 44px; height: 44px; }
+  .nav-brand { grid-column: 2; grid-row: 1; min-width: 0; justify-content: center; gap: clamp(4px, 1.2vw, 8px); }
+  .nav-logo { flex-grow: 0; }
+  #navUser, #entrarVisitante { grid-column: 3; grid-row: 1; justify-self: end; }
+  #loggedUser { max-width: 112px; }
+  .user-dropdown { max-width: calc(100vw - 24px); }
+  .layout-principal { display: flex; flex-direction: column; align-items: center; gap: 0; margin: 12px auto 24px; padding-inline: 12px; }
+  .coluna-direita { display: none; }
+  .coluna-centro { width: 100%; min-width: 0; }
+  .coluna-esquerda { right: max(16px, env(safe-area-inset-right)) !important; bottom: max(20px, env(safe-area-inset-bottom)) !important; }
+  body:has(.layout-principal) > footer { padding-bottom: 88px !important; }
+  .close-button { top: 12px; right: 14px; }
+}
+@media (max-width: 600px) {
+  .post-card { padding: 16px; }
+  .post-meta { margin-left: 10px; }
+  .post-info { gap: 10px; padding: 10px; }
+  .comment-card { gap: 8px; }
+  .comment-body { padding: 10px; }
+  .modal-card { padding: 22px 14px; }
+  .modal-card h2 { font-size: clamp(1.35rem, 5.5vw, 1.8rem); }
+  #formAvaliacao, .grid { gap: 16px; }
+  .radio-group { padding: 10px; gap: 8px; }
+  .radio-group label { padding: 10px 8px; }
+  .modal-card input:not([type="radio"]), .modal-card textarea, .modal-card select { font-size: 1rem; padding: 12px; }
+}
+@media (max-width: 480px) {
+  nav { padding-inline: 8px; gap: 5px; }
+  .nav-logo { font-size: clamp(1rem, 4.1vw, 1.25rem); }
+  .user-trigger { gap: 4px; min-height: 44px; }
+  #loggedUser { display: none; }
+  .user-trigger .chevron { width: 12px; }
+  #navUser .user-avatar { width: 36px; height: 36px; }
+  #entrarVisitante, #entrarVisitante:visited { padding: 10px 12px; font-size: .8rem; }
+  .nav-login-longo { display: none; }
+  .nav-login-curto { display: inline; }
+  .post-card { padding: 14px; }
+  .post-card .post-footer > .btn-curtir { padding-inline: 6px !important; }
+  .comment-actions { justify-content: flex-start; gap: 6px; }
+  #modalRankingMobile .panel-header h3 { font-size: 1rem; letter-spacing: .6px; gap: 6px; }
 }
