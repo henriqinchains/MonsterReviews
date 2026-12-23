@@ -25,3 +25,15 @@ O frontend está disponível na branch [`main`](https://github.com/henriqinchain
 ---
 
 Projeto independente, criado por fãs, sem vínculo oficial com a Monster Energy.
+
+## Integração com Discord
+
+O backend pode publicar uma notificação no webhook do canal `#reviews` sempre que uma nova avaliação for criada. Configure `DISCORD_WEBHOOK_URL` nas variáveis de ambiente do serviço (por exemplo, no Render). A falha do Discord não impede a publicação da avaliação.
+
+Para importar o histórico de avaliações, mantenha `DATABASE_URL` no `.env` local, copie `.env.discord-import.example` para `.env.discord-import` e preencha `DISCORD_WEBHOOK_URL` nesse arquivo. O arquivo e o progresso da importação são ignorados pelo Git.
+
+1. Simule a importação: `node scripts/importar-discord.js`.
+2. Confira a quantidade encontrada.
+3. Envie o histórico: `node scripts/importar-discord.js --apply`.
+
+O script envia as avaliações da mais antiga para a mais recente e grava o progresso em `.discord-import-progress.json`, permitindo continuar de onde parou. Se ocorrer uma falha de rede durante o envio, ele interrompe a execução e pede conferência manual no Discord antes de retomar, pois não é possível saber com certeza se a mensagem chegou.

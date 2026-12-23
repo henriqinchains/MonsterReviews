@@ -6,7 +6,8 @@
   "scripts": {
     "test": "node --test tests/*.test.js",
     "start": "node server.js",
-    "migrate:v1": "node scripts/migrar-v1.js"
+    "migrate:v1": "node scripts/migrar-v1.js",
+    "discord:import": "node scripts/importar-discord.js"
   },
   "repository": {
     "type": "git",

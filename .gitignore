@@ -5,3 +5,9 @@ node_modules/
 uploads/
 *.log
 coverage/
+
+# Importação histórica do Discord
+.env.discord-import
+.discord-import-progress.json
+.discord-import-progress.json.tmp
+!.env.discord-import.example

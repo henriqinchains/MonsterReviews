@@ -4,6 +4,7 @@ const Comentario=require('../models/Comentario');
 const Usuario=require('../models/Usuario');
 const {cloudinary,enviarImagem,imagemValida}=require('../middlewares/upload');
 const { validarAvaliacao }=require('../middlewares/validacao');
+const { notificarNovaAvaliacao }=require('../services/discord');
 const erro=(res,status,msg)=>res.status(status).json({erro:msg});
 const dono=(doc,req)=>String(doc.autorId)===String(req.usuario.id);
 const podeExcluir=(doc,req)=>dono(doc,req)||req.usuario.cargo==='admin';
@@ -35,7 +36,7 @@ exports.getAvaliacoes=async(req,res)=>{
 exports.postAvaliacao=async(req,res)=>{
   const campos=validarAvaliacao(req.body);if(!campos||!imagemValida(req.file))return erro(res,400,'Confira sabor, preço, nota, texto e foto (JPEG, PNG ou WebP).');
   const foto=await enviarImagem(req.file,'MonsterReviews');
-  try{const avaliacao=await Avaliacao.create({...campos,autorId:req.usuario.id,sujeito:req.usuario.nome,foto_url:foto});return res.status(201).json({mensagem:'Avaliação salva com sucesso!',avaliacao});}catch(e){await apagarImagem(foto);throw e;}
+  try{const avaliacao=await Avaliacao.create({...campos,autorId:req.usuario.id,sujeito:req.usuario.nome,foto_url:foto});void notificarNovaAvaliacao(avaliacao,req.usuario).catch(()=>console.warn('[Discord] Falha inesperada ao preparar notificação.'));return res.status(201).json({mensagem:'Avaliação salva com sucesso!',avaliacao});}catch(e){await apagarImagem(foto);throw e;}
 };
 exports.editarAvaliacao=async(req,res)=>{
   const doc=await Avaliacao.findById(req.params.id);if(!doc)return erro(res,404,'Avaliação não encontrada.');if(!dono(doc,req))return erro(res,403,'Somente o autor pode editar.');
